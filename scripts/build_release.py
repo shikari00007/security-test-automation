@@ -31,7 +31,7 @@ INCLUDE = [
     "scripts/skill_evals.py", "scripts/skill_collisions.py",
     ".github/ISSUE_TEMPLATE/*", ".github/PULL_REQUEST_TEMPLATE.md",
     "docs/VERIFICATION.md", "docs/RULE-ACCURACY.md", "docs/RULE-ACCURACY-FIELD*.md", "docs/RELEASE-GATES.md",
-    "docs/THIRD-PARTY.md", "docs/PHASE0-AUDIT.md", "docs/CATALOG.md", "docs/methodology/*.md",
+    "docs/THIRD-PARTY.md", "docs/PHASE0-AUDIT.md", "docs/CATALOG.md", "docs/ACCURACY-HOLDOUT.md", "docs/methodology/*.md",
     "docs/dynamic-testing.md", "docs/EXTERNAL-TOOLS.md", "docs/REGRESSION-FRAMEWORKS.md",
 ]
 EXCLUDE = [
