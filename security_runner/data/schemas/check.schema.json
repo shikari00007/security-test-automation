@@ -55,10 +55,11 @@
     "executor": {
       "enum": [
         "builtin",
+        "builtin-dynamic",
         "external",
         "none"
       ],
-      "description": "builtin = rule registered in security_runner.adapters; external = needs a third-party tool; none = planned/manual only"
+      "description": "builtin = static rule; builtin-dynamic = experimental lab-only dynamic check (security_runner.dynamic); external = third-party tool; none = planned/manual only"
     },
     "rule": {
       "type": "string",
@@ -224,9 +225,28 @@
       "if": {
         "properties": {
           "mode": {
+            "const": "dynamic"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "executor": {
             "enum": [
-              "dynamic",
-              "manual"
+              "builtin-dynamic",
+              "none"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "manual",
+              "hybrid"
             ]
           }
         }

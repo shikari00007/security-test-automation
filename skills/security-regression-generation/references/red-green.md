@@ -6,6 +6,6 @@
 4. Mutate once: break the fix slightly and confirm the test fails again.
 5. Record both outputs (command, exit code, relevant lines) as the evidence that the test is meaningful.
 
-CLI: `security-skills regression verify --test <file> --vulnerable <path> --fixed <path>`.
+CLI: `security-skills regression verify --test <file> --vulnerable <path> --fixed <path> --allow-execute` (it EXECUTES the test and any `.py` app with your privileges; loopback is not isolation).
 
 If red cannot be shown, report the test as `inconclusive` and do not present it as a guard. Never edit the application to create the red state; use a copy or fixture.

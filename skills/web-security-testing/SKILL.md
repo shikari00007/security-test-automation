@@ -2,7 +2,7 @@
 name: web-security-testing
 description: "Use when the user says things like \"check my Flask/Django/Express/Rails app for XSS\", \"is this template XSS-safe\", \"review login, session and logout security\", \"CSRF, cookie flags and security headers\", \"JWT in localStorage\", \"open redirect or CORS config\", \"file upload safety\", or \"our SAML/OIDC/LDAP login\". Reviews server-rendered and frontend web app code and config offline for authentication, session, access control, injection, XSS, CSRF, headers, SSRF, file handling and enterprise SSO weaknesses; optional authorized lab testing. Not for: pure API contracts, BOLA or JWT review of REST/GraphQL endpoints (api-security-testing), mobile or desktop clients, scanning live hosts without written scope, brute force, DoS, cookie-consent banners (compliance-testing). Related: api-security-testing, security-finding-validation."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Web Security Testing
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Find and evidence web-layer weaknesses in source and configuration. Static review is the default; dynamic checks are listed `blocked` until written scope exists.
 

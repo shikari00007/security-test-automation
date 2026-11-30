@@ -2,7 +2,7 @@
 name: android-security-testing
 description: "Reviews Android apps (source, manifest, APK metadata) for exported components, backup and debug flags, cleartext traffic, insecure storage, WebView misuse, deep links, crypto and network pinning issues aligned to OWASP MASVS, offline first, with emulator tests only under written scope. Use when the project has AndroidManifest.xml, Gradle Android modules or an APK. Not for: iOS, web back ends (api-security-testing), rooted-device instrumentation without authorization, malware analysis, store-fraud or credential attacks."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Android Security Testing
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Evaluate Android artifacts statically; propose emulator and instrumentation steps that stay blocked without written scope.
 

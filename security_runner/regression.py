@@ -16,7 +16,10 @@ from .adapters.base import ScanContext
 from .discovery import discover
 from .sandbox import safe_run
 
-FRAMEWORKS = ("pytest", "playwright", "schemathesis")
+from . import regression_frameworks as rf
+from .regression_frameworks import common as rfc
+
+FRAMEWORKS = ("pytest", "playwright", "schemathesis", "junit")      # all executable; xctest/espresso are refused
 
 
 def observations_for(check_id: str, root: str | Path, only_file: str | None = None) -> list[tuple[str, int]]:
@@ -52,29 +55,43 @@ def test_{ident}_secure_behavior():
     )
 '''
 
-PLAYWRIGHT_TMPL = '''// EXPERIMENTAL / NOT EXECUTED: Playwright skeleton for {fid} ({check_id}). Requires an authorized lab target.
-// Secure behavior: {expected}
-import {{ test, expect }} from '@playwright/test';
-test.skip(!process.env.SECURITY_LAB_BASE_URL, 'set SECURITY_LAB_BASE_URL to an authorized lab target');
-test('{fid}: {title}', async ({{ page }}) => {{
-  // TODO: drive the flow at {path}:{line} and assert the secure behavior above.
-  expect(false, 'implement assertion for the verified finding').toBeTruthy();
-}});
-'''
+def _write_new(p: Path, body: str) -> None:
+    """Write a generated file without following a symlink planted at its name (re-generation over a regular file is fine)."""
+    if p.is_symlink():
+        raise ValueError(f"refusing to write through a symlink: {p}")
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(body)
 
-SCHEMATHESIS_TMPL = '''# EXPERIMENTAL / NOT EXECUTED: Schemathesis skeleton for {fid} ({check_id}). Requires an authorized lab API.
-# Secure behavior: {expected}
-# Run: schemathesis run --checks all "$SECURITY_LAB_SPEC_URL" --base-url "$SECURITY_LAB_BASE_URL"
-'''
+
+def results_integrity_error(run: dict, key: bytes | None = None) -> str | None:
+    """Manifest digest (and HMAC when a key is given) of a results file; None = intact.
+
+    Without a key the digest only detects modification after sealing: whoever can edit the file can also recompute it."""
+    from . import evidence
+    if not isinstance(run, dict) or not run.get("manifest_sha256"):
+        return "results file is not sealed (no manifest_sha256)"
+    body = {k: v for k, v in run.items() if k not in ("manifest_sha256", "signature")}
+    if run["manifest_sha256"] != evidence.sha256_bytes(evidence.canonical_json(body)):
+        return "manifest digest mismatch (results file was modified after sealing)"
+    if key is not None:
+        import hmac
+        want = hmac.new(key, str(run["manifest_sha256"]).encode(), "sha256").hexdigest()
+        if not run.get("signature") or not hmac.compare_digest(str(run["signature"]), want):
+            return "manifest signature missing or invalid"
+    return None
 
 
 def generate(finding: dict, target: str | Path, outdir: str | Path, framework: str = "pytest",
-             accept_candidate: bool = False) -> Path:
+             accept_candidate: bool = False, base_url: str | None = None, options: dict | None = None) -> Path:
+    if framework in rf.NOT_EXECUTABLE:
+        raise ValueError(f"{framework} is not supported / not executable in this environment: {rf.NOT_EXECUTABLE[framework]}")
     if framework not in FRAMEWORKS:
-        raise ValueError(f"unsupported framework {framework!r}; supported: {', '.join(FRAMEWORKS)} "
-                         "(JUnit/XCTest/Espresso generators are not implemented yet)")
+        raise ValueError(f"unsupported framework {framework!r}; supported: {', '.join(FRAMEWORKS)}")
     st = finding.get("status")
-    if st != "confirmed" and not (accept_candidate and st == "candidate" and finding.get("verification")):
+    dynamic = finding.get("check_id") in rfc.DYNAMIC_KINDS and "endpoint" in (finding.get("location") or {})
+    # static candidates need a reproduced verification; dynamic candidates are observed evidence (still opt-in)
+    if st != "confirmed" and not (accept_candidate and st == "candidate" and (finding.get("verification") or dynamic)):
         raise ValueError("regression tests are generated for confirmed findings; for a reproduced static candidate pass "
                          "accept_candidate=True / --accept-candidate (run `security-skills audit` verification first)")
     provenance = "CONFIRMED finding" if st == "confirmed" else "CANDIDATE (static match, not a confirmed vulnerability)"
@@ -83,34 +100,108 @@ def generate(finding: dict, target: str | Path, outdir: str | Path, framework: s
     if out == target or target in out.parents:
         raise ValueError("regression output must be outside the target tree (proposals are never written into source)")
     out.mkdir(parents=True, exist_ok=True)
-    fid = finding["id"]
+    if framework in rf.WEB_FRAMEWORKS:
+        spec = rfc.spec_from_finding(finding, framework, base_url, options)
+        name, body = rf.WEB_FRAMEWORKS[framework].render(spec)
+        p = out / name
+        _write_new(p, body)
+        return p
+    fid = rfc.check_fid(finding.get("id"))
     ident = re.sub(r"[^0-9a-zA-Z]", "_", fid).lower()
     loc = finding["location"]
-    ctx = dict(fid=fid, check_id=finding["check_id"], expected=finding["expected_secure_behavior"],
-               root=str(target), ident=ident, path=loc["path"], line=loc["line"],
-               title=finding["title"].replace('"', "'"), provenance=provenance)
-    if framework == "pytest":
-        p, body = out / f"test_{ident}.py", PYTEST_TMPL.format(**ctx)
-    elif framework == "playwright":
-        p, body = out / f"{ident}.spec.ts", PLAYWRIGHT_TMPL.format(**ctx)
-    else:
-        p, body = out / f"{ident}.schemathesis.txt", SCHEMATHESIS_TMPL.format(**ctx)
-    p.write_text(body, encoding="utf-8")
+    ctx = dict(fid=fid, check_id=rfc.one_line(finding["check_id"], 40), expected=rfc.one_line(finding.get("expected_secure_behavior", "")),
+               root=str(target), ident=ident, path=loc["path"], line=int(loc["line"]),
+               title=rfc.one_line(finding.get("title", "")), provenance=provenance)
+    p, body = out / f"test_{ident}.py", PYTEST_TMPL.format(**ctx)
+    _write_new(p, body)
     return p
 
 
-def _pytest(test: Path, root: Path) -> int:
+def _pytest(test: Path, root: Path) -> tuple[int, str]:
     pkg_parent = str(Path(__file__).resolve().parents[1])
-    r = safe_run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)],
+    r = safe_run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--noconftest", str(test)],
                  allowed={os.path.basename(sys.executable)}, allowed_paths={sys.executable},
                  cwd=str(test.parent), timeout=120,
                  extra_env={"SECURITY_TARGET_ROOT": str(root), "PYTHONPATH": pkg_parent})
-    return -1 if r.timed_out else (r.exit_code if r.exit_code is not None else -1)
+    return (-1 if r.timed_out else (r.exit_code if r.exit_code is not None else -1)), (r.stdout or "") + (r.stderr or "")
 
 
-def verify_red_green(test: str | Path, vulnerable: str | Path, fixed: str | Path) -> dict:
-    """Run a generated pytest against vulnerable and fixed trees. ok only if red then green."""
+RED_MARKER = "still reproduces at"      # the assertion message of PYTEST_TMPL
+
+
+def _framework_of(test: Path) -> str:
+    head = test.read_text(encoding="utf-8", errors="replace")[:600]
+    for name, mod in rf.WEB_FRAMEWORKS.items():
+        if mod.MARKER in head:
+            return name
+    return "pytest"
+
+
+def _resolve_target(ref: str | Path, stack: list):
+    """URL (loopback only) -> itself; fixture:vulnerable|fixed or a .py app script -> started on a free loopback port."""
+    ref = str(ref)
+    if ref.startswith("http://") or ref.startswith("https://"):
+        return rfc.check_base_url(ref)
+    script = rfc.fixture_script(ref.split(":", 1)[1]) if ref.startswith("fixture:") else Path(ref)
+    app = rfc.RunningApp(script)
+    app.__enter__()
+    stack.append(app)
+    return app.url
+
+
+EXECUTE_WARNING = ("`regression verify` EXECUTES the generated test file and any .py app you pass, with your user privileges and "
+                   "network access. It scrubs the environment and applies resource limits, but loopback is not isolation: the "
+                   "processes share this host's network namespace and filesystem. Only verify tests you generated from findings "
+                   "you trust, against apps you would run anyway. Re-run with --allow-execute to proceed.")
+
+
+def _real_response(status) -> bool:
+    return status is not None and status != 404 and status < 500
+
+
+def verify_red_green(test: str | Path, vulnerable: str | Path, fixed: str | Path, allow_execute: bool = False) -> dict:
+    """Run a generated test against vulnerable and fixed targets. ok only if red (twice) then green.
+
+    Executes the test file and any app script passed: refused unless ``allow_execute`` (CLI: --allow-execute).
+    pytest tests take source trees. schemathesis/playwright/junit tests take loopback base URLs, a local
+    ``.py`` app script (started/stopped here, ``--port N``) or ``fixture:vulnerable`` / ``fixture:fixed``.
+    A red counts only when the test FAILED AN ASSERTION after the target answered the probe request with a real
+    HTTP response (not 404/5xx); connection errors, timeouts and compile errors are ERROR, never red.
+    """
+    if not allow_execute:
+        raise ValueError(EXECUTE_WARNING)
     test = Path(test).resolve()
-    red, green = _pytest(test, Path(vulnerable).resolve()), _pytest(test, Path(fixed).resolve())
-    return {"red_exit": red, "green_exit": green, "ok": red == 1 and green == 0,
-            "meaning": "ok = fails on vulnerable tree (exit 1) and passes on fixed tree (exit 0)"}
+    if test.name.startswith("-"):
+        raise ValueError("test file name must not start with '-' (it would be parsed as a command-line option)")
+    fw = _framework_of(test)
+    if fw == "pytest":
+        for p in (vulnerable, fixed):
+            if not Path(p).is_dir():
+                raise ValueError(f"not a directory: {p} (pytest regression tests take source trees)")
+        (red, rout), (green, _gout) = _pytest(test, Path(vulnerable).resolve()), _pytest(test, Path(fixed).resolve())
+        # a crash (missing file, import error) also exits 1: red requires the template's assertion message
+        ok = red == 1 and RED_MARKER in rout and green == 0
+        return {"framework": "pytest", "status": "VERIFIED" if ok else "NOT_VERIFIED",
+                "red_exit": red, "green_exit": green, "ok": ok,
+                "meaning": f"ok = fails the assertion ('{RED_MARKER}', exit 1) on the vulnerable tree and passes on the fixed tree (exit 0); "
+                           "a crash is not red"}
+    mod, tools, stack = rf.WEB_FRAMEWORKS[fw], rfc.discover_tools(), []
+    try:
+        vu, fu = _resolve_target(vulnerable, stack), _resolve_target(fixed, stack)
+        rs, rc, rout = mod.run(test, vu, tools)
+        if rs == "blocked":
+            return {"framework": fw, "status": "BLOCKED", "ok": False, "reason": rout}
+        rs2, rc2, rout2 = mod.run(test, vu, tools) if rs == "failed" else (rs, rc, rout)      # flake guard: red twice
+        gs, gc, gout = mod.run(test, fu, tools)
+    finally:
+        for a in stack:
+            a.__exit__()
+    rh, gh = rfc.http_status(rout), rfc.http_status(gout)
+    ok = rs == "failed" and rs2 == "failed" and gs == "ok" and _real_response(rh) and _real_response(gh)
+    states = (rs, rs2, gs)
+    status = ("VERIFIED" if ok else "BLOCKED" if gs == "blocked" else "ERROR" if "error" in states else "NOT_VERIFIED")
+    return {"framework": fw, "status": status, "red_exit": rc, "green_exit": gc, "ok": ok,
+            "red_state": rs, "red_state_second_run": rs2, "green_state": gs, "red_http": rh, "green_http": gh,
+            "meaning": "ok = test fails an assertion (twice) on the vulnerable target and passes on the fixed one, both targets "
+                       "answering the probe with a real HTTP response (not 404/5xx); transport errors never count as red",
+            "red_tail": rout[-600:], "green_tail": gout[-600:]}

@@ -68,6 +68,16 @@ def main(argv=None) -> int:
     man = {l.split()[-1]: l.split()[0] for l in (rc / "RELEASE-MANIFEST.txt").read_text().splitlines()}
     check("G1-content", "manifest lists every published file with a matching sha256",
           set(man) == set(files) and all(hashlib.sha256((rc / f).read_bytes()).hexdigest() == h for f, h in man.items()))
+    skill_names = sorted(p.parent.name for p in (rc / "skills").glob("*/SKILL.md"))
+    n_skills = len(skill_names)
+    check_files = sorted((rc / "security_runner/data/checks").glob("*.json"))
+    n_check_files = len(check_files)
+    n_checks = sum(len(json.loads(f.read_text())["checks"]) for f in check_files)
+    check("G1-content", "release tree ships the dynamic/external/regression docs, pinned semgrep lockfiles and skill tooling",
+          all((rc / x).is_file() for x in ("docs/dynamic-testing.md", "docs/EXTERNAL-TOOLS.md", "docs/REGRESSION-FRAMEWORKS.md",
+                                           "scripts/skill_evals.py", "scripts/skill_collisions.py"))
+          and len(list((rc / "security_runner/data/semgrep").glob("*.txt"))) >= 2
+          and list((rc / "security_runner/data/semgrep").glob("*.yml")), "missing files in release tree")
     scan = scan_restricted.scan(rc, Path(a.raw))
     skipped = "FAIL" if a.require_restricted_scan else "SKIPPED"
     record("G1-content", "no reproduced checklist text (10-word runs / full entries vs private raw inventory)",
@@ -101,9 +111,11 @@ def main(argv=None) -> int:
         wheels, sdists = list(out.glob("*.whl")), list(out.glob("*.tar.gz"))
         if wheels and sdists:
             names = zipfile.ZipFile(wheels[0]).namelist()
-            check("G2-packaging", "wheel contains package data (domains, profiles, schema, 8 check files)",
+            check("G2-packaging", f"wheel contains package data (domains, profiles, schema, {n_check_files} check files, semgrep rules + hash lockfiles)",
                   all(any(n.endswith(x) for n in names) for x in ("data/domains.json", "data/profiles.json", "data/schemas/check.schema.json"))
-                  and sum(1 for n in names if "data/checks/" in n and n.endswith(".json")) == 8)
+                  and sum(1 for n in names if "data/checks/" in n and n.endswith(".json")) == n_check_files
+                  and any(n.endswith("data/semgrep/security-skills-rules.yml") for n in names)
+                  and sum(1 for n in names if "data/semgrep/" in n and n.endswith("-requirements.txt")) >= 2)
             meta_name = next((n for n in names if n.endswith(".dist-info/METADATA")), None)
             meta_txt = zipfile.ZipFile(wheels[0]).read(meta_name).decode() if meta_name else ""
             headers = meta_txt.split("\n\n", 1)[0]   # the README (long description) may legitimately cite the historical release
@@ -140,11 +152,16 @@ def main(argv=None) -> int:
         r = run([cli, "--version"], cwd=neutral)
         check("G3-install", "installed CLI reports package version", r.stdout.strip() == ver, r.stdout + r.stderr)
         r = run([cli, "skills", "validate", str(rc / "skills")], cwd=neutral)
-        check("G3-install", "installed CLI validates 16 skills", r.returncode == 0 and len(json.loads(r.stdout)["skills"]) == 16, r.stdout[-300:])
+        check("G3-install", f"installed CLI validates all {n_skills} skills", r.returncode == 0 and len(json.loads(r.stdout)["skills"]) == n_skills, r.stdout[-300:])
         r = run([cli, "catalog", "validate-checks"], cwd=neutral)
         j = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
-        check("G3-install", "reviewed checks load from installed package data (62+ checks, parity ok)",
-              r.returncode == 0 and j.get("checks", 0) >= 62, r.stdout[-300:] + r.stderr[-200:])
+        check("G3-install", f"reviewed checks load from installed package data ({n_checks} checks, parity ok)",
+              r.returncode == 0 and j.get("valid") is True and j.get("checks") == n_checks, r.stdout[-300:] + r.stderr[-200:])
+        r = run([str(vb / "bin/python"), "-c",
+                 "from security_runner.external import install, registry as g; t = g.TOOLS['semgrep']; "
+                 "assert all(install.lock_path(t, a).is_file() for a in ('x86_64', 'aarch64')), 'lockfile missing'; print('ok')"], cwd=neutral)
+        check("G3-install", "installed wheel contains the semgrep hash lockfiles for x86_64 and aarch64 (`tools install semgrep` can run)",
+              r.returncode == 0 and r.stdout.strip() == "ok", r.stderr[-300:])
         fx = rc / "fixtures"
         cases = sorted(p.parent.name for p in fx.glob("*/expected.json"))
         offline_ok = True
@@ -226,9 +243,22 @@ def main(argv=None) -> int:
         r = run([cli, "plan", str(fx / "api-spec" / "vulnerable"), "--mode", "lab", "--scope", str(good), "--profile", "deep"], cwd=neutral)
         plan = json.loads(r.stdout) if r.returncode == 0 else {"items": []}
         dyn = [i for i in plan["items"] if i["mode"] in ("dynamic", "hybrid", "manual") and i["status"] != "not_applicable"]
-        check("G3-policy", "with a valid scope, dynamic/manual checks remain blocked and labelled 'unimplemented'",
-              dyn and all(i["status"] in ("blocked", "deferred") for i in dyn) and any("unimplemented" in i["reason"] for i in dyn),
-              [i for i in dyn][:2])
+        check("G3-policy", "with a valid scope, the static audit/plan still executes no dynamic/manual check (each blocked/deferred with a reason)",
+              dyn and all(i["status"] in ("blocked", "deferred") and i["reason"] for i in dyn)
+              and any("unimplemented" in i["reason"] or "dynamic run" in i["reason"] for i in dyn), [i for i in dyn][:2])
+        # dynamic guard: a non-loopback target must be refused before any traffic (checked inside a no-network namespace when available)
+        dg = tmp / "dyn-guard"
+        dg.mkdir()
+        (dg / "scope.json").write_text(json.dumps({"authorized_by": "gate", "environment": "lab", "targets": ["203.0.113.1:8000"],
+                                                   "isolation_confirmed": True, "expires": "2999-01-01T00:00:00+00:00"}))
+        (dg / "p.json").write_text("{}")
+        (dg / "i.json").write_text("{}")
+        pre = ["unshare", "-rn"] if unshare else []
+        r = run(pre + [cli, "dynamic", "run", "--base-url", "http://203.0.113.1:8000", "--scope", str(dg / "scope.json"),
+                       "--profile-file", str(dg / "p.json"), "--identities", str(dg / "i.json"), "--output-dir", str(dg / "out")], cwd=neutral)
+        check("G3-policy", "dynamic guard refuses a non-loopback target (203.0.113.1) with exit 2, a clean error, and no requests/artifacts"
+              + ("" if unshare else " (no namespace: refusal checked, absence of traffic not proven)"),
+              r.returncode == 2 and "loopback" in r.stderr and "Traceback" not in r.stderr and not (dg / "out").exists(), r.stderr[-300:])
         # regression red/green
         run([str(vb / "bin/pip"), "install", "-q", "pytest"])
         o = tmp / "o-web-app-v"
@@ -242,7 +272,7 @@ def main(argv=None) -> int:
               r.returncode == 0 and gen and "CANDIDATE" in gen.read_text(), r.stderr[-300:])
         if gen:
             r = run([cli, "regression", "verify", "--test", str(gen), "--vulnerable", str(fx / "web-app" / "vulnerable"),
-                     "--fixed", str(fx / "web-app" / "secure")], cwd=neutral)
+                     "--fixed", str(fx / "web-app" / "secure"), "--allow-execute"], cwd=neutral)
             check("G3-regression", "generated test is red on vulnerable fixture and green on secure fixture", r.returncode == 0, r.stdout[-300:])
         r = run([cli, "regression", "generate", "--results", str(o / "run.json"), "--finding", f["id"], "--output-dir", str(tmp / "reg2")], cwd=neutral)
         check("G3-regression", "generation without --accept-candidate is refused for unconfirmed findings", r.returncode == 2)
@@ -274,9 +304,9 @@ def main(argv=None) -> int:
             for d in installed:
                 v = validate_dir(proj2 / d)
                 same = all((proj2 / d / s / "SKILL.md").read_bytes() == (rc / "skills" / s / "SKILL.md").read_bytes() for s in src if (proj2 / d / s).is_dir())
-                check("G5-agents", f"{d}: 16 spec-valid skills, byte-identical to release tree", v["valid"] and len(v["skills"]) == 16 and same, v["errors"][:2])
+                check("G5-agents", f"{d}: {n_skills} spec-valid skills, byte-identical to release tree", v["valid"] and len(v["skills"]) == n_skills and same, v["errors"][:2])
             lst = run(["npx", "-y", "skills", "list"], cwd=proj2, env={"HOME": str(home)}, timeout=120)
-            check("G5-agents", "`skills list` shows all 16 skills", all(s in lst.stdout for s in src), lst.stdout[-200:])
+            check("G5-agents", f"`skills list` shows all {n_skills} skills", all(s in lst.stdout for s in src), lst.stdout[-200:])
             proj2b = tmp / "proj2b"
             proj2b.mkdir()
             r = run(["npx", "-y", "skills", "add", str(rc), "--skill", "security-start", "-a", "claude-code", "-y", "--copy"],

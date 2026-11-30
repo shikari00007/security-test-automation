@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime as dt
 import secrets
-import shutil
 import time
 
 from . import __version__, adapters, catalog, evidence
@@ -17,7 +16,6 @@ from .policy import Policy
 from .adapters.base import ScanContext
 
 ADAPTER = {"id": "builtin-static", "version": __version__}
-EXTERNAL_TOOLS = {"osv-scanner": {"binary": "osv-scanner", "needs_network": True}}
 
 
 def now() -> str:
@@ -40,10 +38,22 @@ def applicable_domains(found: dict, requested: str | list[str] | None) -> dict:
     return out
 
 
-def tool_policy(mode: str = "offline", scope=None) -> Policy:
-    allowed = frozenset(n for n, t in EXTERNAL_TOOLS.items()
-                        if shutil.which(t["binary"]) and (not t["needs_network"] or mode != "offline"))
-    return Policy(mode=mode, scope=scope, allowed_tools=allowed)
+def tool_policy(mode: str = "offline", scope=None, external: str | bool | None = None) -> Policy:
+    """External tools are OPT-IN (``external='auto'`` or SECURITY_SKILLS_EXTERNAL_TOOLS=auto) and, when
+    enabled, only the tools that are installed, hash-verified and ready (osv-scanner: DB cached) are
+    allowed. Tools never use the network while auditing, so the mode does not widen their access."""
+    from .external import runtime
+    enabled = runtime.external_enabled(external if isinstance(external, str) else
+                                       ("auto" if external else None))
+    allowed, blockers = set(), {}
+    if enabled:
+        for name, st in runtime.all_status().items():
+            if st["ready"]:
+                allowed.add(name)
+            else:
+                blockers[name] = st["reason"]
+    return Policy(mode=mode, scope=scope, allowed_tools=frozenset(allowed), tool_blockers=blockers,
+                  external_enabled=enabled)
 
 
 def build_plan(found: dict, profile: str, policy: Policy, domain_request=None) -> dict:
@@ -63,11 +73,6 @@ def build_plan(found: dict, profile: str, policy: Policy, domain_request=None) -
                 st, why = "planned", ""
             else:
                 st = "blocked"
-        if st == "blocked" and c["executor"] == "external" and EXTERNAL_TOOLS.get(c.get("rule"), {}).get("needs_network") \
-                and policy.mode == "offline":
-            why = f"requires network access to a vulnerability database; blocked in offline mode ({why})"
-        if st == "blocked" and c["mode"] in ("manual",) and why.startswith("no automated"):
-            st = "blocked"
         items.append({"check_id": cid, "domain": c["domain"], "status": st, "reason": why,
                       "mode": c["mode"]})
     if profile != "deep":   # keep planned-only checks out of non-deep plans (deferred, still counted)
@@ -103,7 +108,9 @@ def run_audit(target, profile: str = "standard", policy: Policy | None = None, d
                "ended_at": None, "duration_ms": 0, "assets": [], "observations": []}
         if it["status"] == "planned":
             fn = adapters.RULES.get(it["check_id"])
-            if fn is None:
+            if c["executor"] == "external":
+                _run_external(c, rec, ctx, run_id, findings)
+            elif fn is None:
                 rec.update(status="blocked", reason="no implementation registered")
             else:
                 rec["started_at"] = now()
@@ -139,10 +146,36 @@ def run_audit(target, profile: str = "standard", policy: Policy | None = None, d
     return evidence.seal(run, key)
 
 
+def _run_external(c: dict, rec: dict, ctx: ScanContext, run_id: str, findings: list) -> None:
+    """Execute a check backed by a real external tool; fills ``rec`` (status/outcome/evidence)."""
+    from .external import adapters as ext
+    rec["started_at"] = now()
+    t0 = time.monotonic()
+    res = ext.run_external(c, ctx.root, ctx.files, run_id)
+    rec["ended_at"] = now()
+    rec["duration_ms"] = int((time.monotonic() - t0) * 1000)
+    if res.external:
+        rec["external"] = res.external
+    if res.status != "executed":
+        rec.update(status=res.status, reason=res.reason)
+        if res.status == "not_applicable":
+            rec["started_at"] = rec["ended_at"] = None
+            rec["duration_ms"] = 0
+        return
+    rec.update(status="executed", adapter={"id": f"external:{c['rule']}", "version": res.external["version"]},
+               assets=res.assets, reason="", outcome=res.outcome, observations=res.observations)
+    if res.notes:
+        rec["notes"] = res.notes
+    for ev_item in rec["observations"]:
+        findings.append(_finding(c, run_id, ev_item))
+
+
 def _finding(c: dict, run_id: str, ev: dict) -> dict:
-    fid = "FIND-" + evidence.sha256_bytes(f"{c['id']}|{ev['path']}|{ev['line']}".encode())[:10].upper()
+    key = ev.get("key", "")
+    fid = "FIND-" + evidence.sha256_bytes(f"{c['id']}|{ev['path']}|{ev['line']}".encode()
+                                          + (f"|{key}".encode() if key else b""))[:10].upper()
     return {"id": fid, "check_id": c["id"], "domain": c["domain"], "title": c["title"],
-            "severity": c["severity"], "confidence": c["confidence"], "standards": c["standards"],
+            "severity": ev.get("severity", c["severity"]), "confidence": c["confidence"], "standards": c["standards"],
             "location": {"path": ev["path"], "line": ev["line"]}, "evidence": [ev],
             "remediation": c["remediation"], "expected_secure_behavior": c["expected_secure_behavior"],
             "status": "candidate", "verification": None}

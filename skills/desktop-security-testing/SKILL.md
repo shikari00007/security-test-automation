@@ -2,7 +2,7 @@
 name: desktop-security-testing
 description: "Reviews desktop and thick-client apps (Electron, WPF/WinForms/.NET, Qt, native) for insecure renderer settings, IPC and protocol handler abuse, local data and credential storage, update channel integrity, DLL search path and service permissions, and enterprise authentication handling (LDAP, Kerberos/SSPI, SSO tokens), offline first, VM tests only under written scope. Use when the project has Electron, .NET desktop, native binaries or an installer. Not for: web back ends (web/api skills), malware analysis, network attacks on third-party hosts, credential attacks, wireless or IoT."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Desktop Security Testing
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Evaluate client-side trust decisions, local attack surface and the update and installation chain from source and artifacts.
 

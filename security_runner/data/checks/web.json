@@ -449,28 +449,31 @@
       "title": "Session is invalidated server-side after logout",
       "category": "session-management",
       "mode": "dynamic",
-      "executor": "none",
+      "executor": "builtin-dynamic",
       "severity": "medium",
       "confidence": "medium",
       "profiles": [
         "deep"
       ],
       "applies_to": {},
-      "expected_secure_behavior": "After logout the old session token is rejected by the server and cannot be replayed.",
+      "expected_secure_behavior": "A session token is rejected (401/403) after logout.",
       "remediation": "Destroy the server-side session (or revoke the token) on logout and verify replay of the old token returns 401.",
       "review_state": "reviewed",
       "standards": {
         "cwe": [
-          "CWE-613"
+          "CWE-1464"
         ],
         "owasp": [
           "A07:2021"
         ],
         "asvs": [
           "3.3.1"
+        ],
+        "other": [
+          "ASVS ids are v4.0.3 numbering"
         ]
       },
-      "maturity": "unimplemented"
+      "maturity": "experimental"
     },
     {
       "id": "SEC-WEB-051",
@@ -508,14 +511,14 @@
       "title": "Login rate limiting and account lockout",
       "category": "authentication",
       "mode": "dynamic",
-      "executor": "none",
+      "executor": "builtin-dynamic",
       "severity": "medium",
-      "confidence": "medium",
+      "confidence": "low",
       "profiles": [
         "deep"
       ],
       "applies_to": {},
-      "expected_secure_behavior": "Repeated failed logins are throttled or locked out and cannot be brute-forced.",
+      "expected_secure_behavior": "Repeated failed logins for one account are throttled or locked (429/423) within a small number of attempts.",
       "remediation": "Add per-account and per-IP throttling with progressive delays, lockout or CAPTCHA and alerting on credential stuffing.",
       "review_state": "reviewed",
       "standards": {
@@ -527,9 +530,12 @@
         ],
         "asvs": [
           "2.2.1"
+        ],
+        "other": [
+          "ASVS ids are v4.0.3 numbering"
         ]
       },
-      "maturity": "unimplemented"
+      "maturity": "experimental"
     }
   ]
 }

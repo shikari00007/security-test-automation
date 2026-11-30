@@ -30,7 +30,7 @@ build-backend = "setuptools.build_meta"
 include = ["security_runner*"]
 
 [tool.setuptools.package-data]
-security_runner = ["data/*.json", "data/checks/*.json", "data/schemas/*.json"]
+security_runner = ["data/*.json", "data/checks/*.json", "data/schemas/*.json", "data/semgrep/*.yml", "data/semgrep/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

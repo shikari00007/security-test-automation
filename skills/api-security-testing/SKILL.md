@@ -2,7 +2,7 @@
 name: api-security-testing
 description: "Use when the user says things like \"scan my API for IDOR/BOLA\", \"can a normal user call the admin endpoints\", \"review my OpenAPI/GraphQL/proto spec for security\", \"check JWT/OAuth handling in our auth middleware\", \"PATCH binds the whole body into the model\", \"no rate limit or pagination cap on /search\", or \"OWASP API Top 10 review\". Reviews REST, GraphQL, gRPC and SOAP APIs offline from specs and route handlers: object/function-level authorization, authn and JWT/OAuth, mass assignment, resource limits, SSRF, inventory, unsafe consumption of third-party APIs; optional authorized lab tests. Not for: browser UI issues like XSS or CSRF (web-security-testing), live probing without written scope, load tests or fuzzing, credential attacks. Related: web-security-testing, security-finding-validation."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # API Security Testing
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Evaluate API contracts and implementations for authorization, authentication and data exposure flaws. Specs are read offline; any live call is gated by written scope.
 

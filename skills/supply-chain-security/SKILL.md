@@ -2,7 +2,7 @@
 name: supply-chain-security
 description: "Use when the user says things like \"audit our dependencies\", \"are our packages pinned\", \"is this GitHub Actions workflow safe\", \"pull_request_target with PR checkout\", \"github.event.* used in a run step\", \"requirements.txt without hashes or with an extra index\", \"dependency confusion or typosquat\", \"postinstall script in a dependency\", or \"Dockerfile curl | bash\". Reviews manifests, lockfiles, CI/CD workflows, build and container definitions and secrets handling offline for unpinned or vulnerable components, risky CI permissions, script injection, missing integrity/provenance. Not for: running installers or build scripts from untrusted code, probing registries or CI without written scope, bumping versions to fix audit output, committed or leaked secrets and credential storage (secrets-management), adding scanners or gates to CI (security-ci-cd-integration), cloud runtime review (cloud-kubernetes-security). Related: security-finding-validation."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Supply Chain Security
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Assess how code, dependencies and artifacts are built and shipped. Read manifests and workflows; never execute untrusted install or build scripts.
 

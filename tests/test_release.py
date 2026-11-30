@@ -68,11 +68,47 @@ def test_license_metadata():
 
 
 def test_no_network_capable_imports_in_runner():
-    banned = re.compile(r"^\s*(import|from)\s+(socket|urllib|http|requests|httpx|ftplib|smtplib|aiohttp)\b", re.M)
-    offenders = [str(p.relative_to(ROOT)) for p in (ROOT / "security_runner").rglob("*.py")
-                 if "catalogtool" not in p.parts and banned.search(p.read_text())]
+    """No module outside security_runner/dynamic/ may really import a network-capable module.
+
+    Parsed with ast on purpose: the regression_frameworks templates (playwright.py, schemathesis.py) contain
+    `import http.client` / `import urllib.parse` only inside string literals, i.e. code that is written into the
+    GENERATED test file and runs only when the user executes `regression verify --allow-execute`; the runner
+    process itself never imports them. A line-based regex flagged those strings, so it was replaced.
+    """
+    import ast
+    banned = {"socket", "urllib", "http", "requests", "httpx", "ftplib", "smtplib", "aiohttp", "ssl"}
+    offenders = []
+    for p in (ROOT / "security_runner").rglob("*.py"):
+        if "catalogtool" in p.parts or "dynamic" in p.parts:
+            continue
+        for node in ast.walk(ast.parse(p.read_text())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
+            if any(n.split(".")[0] in banned for n in names):
+                offenders.append(f"{p.relative_to(ROOT)}:{node.lineno}")
     assert not offenders, offenders
 
 
 def test_developer_preview_labelled():
     assert "Developer Preview" in (ROOT / "README.md").read_text()
+
+
+def test_static_cli_never_imports_dynamic_package():
+    """The offline guarantee: only the explicit `dynamic` subcommand may load the network-capable package."""
+    import subprocess
+    code = ("import sys; from security_runner import cli, engine, verification, reporting, regression;"
+            "cli.parser(); print('security_runner.dynamic' in sys.modules, any(m in sys.modules for m in ('socket','http.client','urllib.request')))")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    dyn_loaded, net_loaded = out.stdout.split()
+    assert dyn_loaded == "False"
+
+
+def test_dynamic_check_registry_import_is_network_free():
+    """Validating the catalog imports the dynamic registry; that import must not load any network module."""
+    import subprocess
+    code = ("import sys; import security_runner.dynamic.checks, security_runner.catalog;"
+            "bad=[m for m in ('socket','http.client','urllib.request','ssl') if m in sys.modules]; print(bad)")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "[]", out.stdout

@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
       - run: pip install -e ".[dev]"
-      - run: python -m pytest -q
+      - run: python -m pytest -q -rs
       - run: security-skills skills validate skills
       - run: security-skills catalog validate-checks
       - run: python scripts/check_public_mit.py .

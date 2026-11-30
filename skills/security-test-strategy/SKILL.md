@@ -2,7 +2,7 @@
 name: security-test-strategy
 description: "Chooses which security checks to run for a project: maps detected domains and risk to Quick/Standard/Deep selections, evaluates applicability per check, states required tools and access, and produces a plan with explicit exclusions and blocked reasons. Use when planning a security review, deciding profile depth, prioritizing by risk, or explaining why checks were skipped. Not for: executing the checks (security-do and domain skills), coverage arithmetic after a run (security-coverage-analysis), or live probing."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Test Strategy
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Produce a deterministic, explainable plan before anything runs: which domains, which checks, which profile, what each needs, and what will stay untested. Planning is not execution.
 

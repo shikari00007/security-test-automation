@@ -16,6 +16,7 @@ from pathlib import Path
 from . import adapters, catalog, evidence
 from .adapters.base import MAX_READ_BYTES, ScanContext
 from .discovery import discover
+from .external.staging import EXT_MAX_FILE
 
 STATUSES = {"planned", "not_applicable", "blocked", "deferred", "executed"}
 OUTCOMES = {"pass", "fail", "inconclusive"}
@@ -62,6 +63,12 @@ def verify_run(run: dict, target: str | Path | None = None, key: bytes | None = 
                 errors.append(f"{tag}: marked executed but check has no automated implementation")
             if not (rec.get("adapter") or {}).get("id"):
                 errors.append(f"{tag}: executed without adapter identity")
+            is_ext = meta["executor"] == "external"
+            if is_ext:
+                from .external.verify import validate_external
+                errors += validate_external(rec, meta, tag)
+            elif rec.get("external") is not None:
+                errors.append(f"{tag}: external-tool evidence on a check that is not an external check")
             if not rec.get("assets"):
                 errors.append(f"{tag}: executed without any examined asset")
             if not (rec.get("started_at") and rec.get("ended_at") and rec["started_at"] <= rec["ended_at"]):
@@ -82,7 +89,13 @@ def verify_run(run: dict, target: str | Path | None = None, key: bytes | None = 
                     if not _inside(p, root) or not p.is_file():
                         errors.append(f"{tag}: asset {a.get('path')!r} missing from target")
                         continue
-                    data = p.read_bytes()[:MAX_READ_BYTES]   # same cap the scanner applies; appended bytes must change the hash
+                    cap = EXT_MAX_FILE if is_ext else MAX_READ_BYTES
+                    with open(p, "rb") as fh:
+                        data = fh.read(cap + 1)
+                    data = data[:cap] if not is_ext else data   # builtin: same cap the scanner applies; external: whole file
+                    if is_ext and len(data) > cap:
+                        errors.append(f"{tag}: asset {a.get('path')!r} exceeds the external-tool size cap")
+                        continue
                     if hashlib.sha256(data).hexdigest() != a.get("sha256") or len(data) != a.get("bytes"):
                         errors.append(f"{tag}: asset {a.get('path')!r} hash differs from recorded (changed since run or forged)")
                 for ev in rec.get("observations", []):
@@ -96,6 +109,9 @@ def verify_run(run: dict, target: str | Path | None = None, key: bytes | None = 
                 errors.append(f"{tag}: outcome set on non-executed check")
             if rec.get("observations"):
                 errors.append(f"{tag}: evidence on non-executed check")
+            if rec.get("external") is not None:
+                from .external.verify import validate_blocked_external
+                errors += validate_blocked_external(rec, known[cid], tag)
     missing = set(known) - seen
     if missing and run.get("executions"):
         errors.append(f"{len(missing)} catalog checks have no execution record (e.g. {sorted(missing)[0]})")
@@ -150,6 +166,9 @@ def _verify_one(f: dict, root: Path, found: dict, run_id: str, cache: dict) -> d
     lines = _lines(p)
     if not (0 < line <= len(lines)) or evidence.line_mac(run_id, lines[line - 1]) != ev["line_mac"]:
         return v("needs_validation", "source line changed since the run; re-run the audit")
+    meta = catalog.checks().get(f["check_id"], {})
+    if meta.get("executor") == "external":
+        return _verify_external(f, meta, root, found, run_id, cache, v)
     if COMMENT.match(lines[line - 1]):
         return v("rejected", "matched text is inside a comment")
     fn = adapters.RULES.get(f["check_id"])
@@ -171,6 +190,25 @@ def _verify_one(f: dict, root: Path, found: dict, run_id: str, cache: dict) -> d
         return v("needs_validation", "reproduced, but located in test/fixture/example code; confirm it ships")
     return v("reproduced", f"static pattern reproduced on fresh re-execution (rule confidence: {f['confidence']}); "
                             "this is a CANDIDATE - it does not demonstrate a security boundary violation")
+
+
+def _verify_external(f: dict, meta: dict, root: Path, found: dict, run_id: str, cache: dict, v) -> dict:
+    """Re-run the pinned tool on a fresh staged copy and require the same candidate (path, line, key)."""
+    from .external import adapters as ext
+    ev = f["evidence"][0]
+    key = ("ext", f["check_id"])
+    if key not in cache:
+        cache[key] = ext.run_external(meta, root, found["files"], run_id)
+    res = cache[key]
+    if res.status != "executed":
+        return v("needs_validation", f"external tool could not be re-run ({res.status}: {res.reason}); install/refresh it and re-verify")
+    if not any(o["path"] == ev["path"] and o["line"] == ev["line"] and o.get("key", "") == ev.get("key", "")
+               for o in res.observations):
+        return v("rejected", "the external tool did not reproduce this finding on independent re-execution")
+    if TESTISH.search(ev["path"]):
+        return v("needs_validation", "reproduced by the external tool, but located in test/fixture/example code; confirm it ships")
+    return v("reproduced", f"reproduced by {meta['rule']} on fresh re-execution; this is a CANDIDATE - tool output is not "
+                           "proof of a security boundary violation")
 
 
 VALIDATION_METHODS = {"manual-review", "dynamic-test", "fresh-agent-review"}
