@@ -4,7 +4,7 @@ description: "Use when the user says things like \"check my Flask/Django/Express
 license: MIT
 compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
 metadata:
-  version: "0.3.1.dev0"
+  version: "0.3.1"
   author: security-test-automation contributors
 ---
 
