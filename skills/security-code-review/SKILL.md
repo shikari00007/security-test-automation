@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read access and a shell for read-only checks. Optional security-skills CLI (Python 3.10+, offline). No network required.
 metadata:
   author: security-test-automation contributors
-  version: "0.4.0"
+  version: "0.3.1"
   category: review
 ---
 

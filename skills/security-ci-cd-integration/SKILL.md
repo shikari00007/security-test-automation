@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read/write access. Examples target GitHub Actions (primary) and GitLab CI. Optional tools run in CI, not locally; the optional security-skills CLI (Python 3.10+, offline) can be one pipeline step.
 metadata:
   author: security-test-automation contributors
-  version: "0.4.0"
+  version: "0.3.1"
   category: ship
 ---
 

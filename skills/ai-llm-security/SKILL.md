@@ -4,7 +4,7 @@ description: "Reviews applications that embed LLMs, agents, RAG or MCP servers f
 license: MIT
 compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
 metadata:
-  version: "0.3.1.dev0"
+  version: "0.3.1"
   author: security-test-automation contributors
 ---
 

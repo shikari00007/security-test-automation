@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.3.1.dev0) - public mainline refresh
+## 0.3.1 - Developer Preview (2026-11-30)
 - **Skills:** 8 developer workflow skills added (Developer Preview): `threat-modeling`, `secure-coding-patterns`, `authn-authz-implementation`, `secrets-management`, `security-unit-testing`, `security-code-review`, `vulnerability-triage-and-fix`, `security-ci-cd-integration`; total is now 24 (16 runner-integrated + 8 developer). README catalog, badge and install wording updated; a local-path `npx skills add` into a temporary directory produced all 24 skills byte-identical to the repository (not yet verified from GitHub). Routing for the new skills is unmeasured; a retest of four other skills invoked the skill for 5 of 24 unseen prompts.
 - **Validation:** `skillcheck.parse_frontmatter` now unescapes quoted YAML scalars, so the 1024-character description limit is measured on the real text. `scripts/skill_evals.py validate` additionally fails on descriptions over 1024 characters and runs a description lint (name equals directory, ends with punctuation, `Use when`, `Not for`, body under 200 lines) with a shrink-only baseline `evals/lint-baseline.json`.
 - **Tooling:** `scripts/skill_collisions.py` (TF-IDF cosine similarity of skill descriptions, allowlist `evals/collision-allowlist.json`, `--max-unreviewed` for CI); no pair is at or above the default 0.45 threshold.

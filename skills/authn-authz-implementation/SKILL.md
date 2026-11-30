@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read/write and a shell for running tests. Python 3.10+ and/or Node 20+ for the recipes. No network required.
 metadata:
   author: security-test-automation contributors
-  version: "0.4.0"
+  version: "0.3.1"
   category: build
 ---
 
