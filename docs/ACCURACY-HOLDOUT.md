@@ -3,12 +3,14 @@
 This page describes how the rule rework (SEC-SC-001, SEC-SC-006, SEC-WEB-002, SEC-WEB-005, SEC-WEB-006) was measured, because accuracy claims made on the code a rule was tuned on are not trustworthy.
 
 ## Method
-- **Two fresh hold-out sets of public repositories** (pinned commits below). The rule authors were not allowed to read a hold-out set before it was measured; after measurement the first set was released as training evidence and the second was kept unseen.
+- **Two fresh hold-out sets of public repositories** (pinned commits below). The rule authors were not allowed to read a hold-out set before it was measured; after measurement the first set was released as training evidence and the second was kept unseen for round 1. Both sets are now training evidence for round 2, so set 1 and set 2 numbers are no longer hold-out results.
 - **Precision:** a seeded sample of findings (at most 25 per rule and 8 per repo) from the *realistic* repositories only, labelled by independent reviewers who read the surrounding code and did not know which tool version produced the finding. Labels: `TP` (plausibly exploitable defect), `TP-opt` (the pattern is real but the context is benign, intentional or unexploitable), `FP` (the rule's claim is wrong). *Pattern precision* = (TP + TP-opt) / n; *strict precision* = TP / n.
 - **Recall:** an independently built ground truth of known-vulnerable code locations in deliberately vulnerable applications; a location counts as found if the rule reports the same file within two lines of the range.
 - The runner caps scanning at 5,000 files per repository root, identically before and after.
 
-## Results on the unseen hold-out (set 2)
+## Results on set 2 (unseen for round 1 only; now training evidence)
+
+These are round-1 numbers, measured when set 2 had not been seen by the rule authors. The round-2 code was developed after set 2 was read, so scores of the current code on set 2 are contaminated: cumulative code scores 49/83 (59%) against 24/83 (29%) for the original rules, which must not be read as a hold-out result.
 | Measure | Before rework | After rework |
 |---|---|---|
 | Pattern precision, labelled sample | 66% (38 of 58) | 82% (42 of 51) |
@@ -32,7 +34,7 @@ The first hold-out showed little change after a first tuning round (recall 34% t
 
 ## Pinned hold-out repositories
 Set 1 (training evidence after measurement): django/djangoproject.com 2e42ee2, gothinkster/django-realworld-example-app 29c9d42, expressjs/express 43fca52, pallets/flask 49943b5, tiangolo/full-stack-fastapi-template 77e550a, nestjs/nest 258e747, gothinkster/node-express-realworld-example-app 30b68e1, spring-projects/spring-petclinic 500158f, frappe/frappe 76e6cb0, NodeBB/NodeBB ace15bc, django/django 9bb0da7, apache/superset 47ac273; vulnerable: appsecco/dvna 9ba473a, digininja/DVWA 502ac15, snoopysecurity/dvws-node 4221c04, OWASP/NodeGoat c5cb68a, adeyosemanputra/pygoat 2aa4cc1.
-Set 2 (unseen): getredash/redash f561a53, TryGhost/Ghost e6e3a5b, netbox-community/netbox ddcb3ce, wagtail/wagtail 9d1d10e, zulip/zulip b700599, directus/directus 4856582; vulnerable: juice-shop/juice-shop c9f9922, WebGoat/WebGoat 4e98f1c, anxolerd/dvpwa 4a8f4a4, we45/Vulnerable-Flask-App b6a4f97, stamparm/DSVW 9ca3c9a, OWASP/Vulnerable-Web-Application c0f2689.
+Set 2 (unseen for round 1; training evidence for round 2): getredash/redash f561a53, TryGhost/Ghost e6e3a5b, netbox-community/netbox ddcb3ce, wagtail/wagtail 9d1d10e, zulip/zulip b700599, directus/directus 4856582; vulnerable: juice-shop/juice-shop c9f9922, WebGoat/WebGoat 4e98f1c, anxolerd/dvpwa 4a8f4a4, we45/Vulnerable-Flask-App b6a4f97, stamparm/DSVW 9ca3c9a, OWASP/Vulnerable-Web-Application c0f2689.
 These repositories were read statically and never executed. Per-change details and recall risks: `docs/RULE-ACCURACY-FIELD-*.md`.
 
 ---
@@ -46,16 +48,18 @@ The complete rework (round 1 plus the PHP/Java precision, Python and TypeScript/
 | SEC-SC-006 pattern precision | 32% (8 of 25) | 76% (19 of 25); findings on the realistic repos 163 to 33 |
 | SEC-WEB-002 pattern precision | 84% | 92% |
 | Strict precision (TP only) | 0% | 0% |
-| Recall, 73 known-vulnerable locations | 34% (25) | 45% (33) |
-| Recall WEB-002 / WEB-005 / WEB-006 / SC-006 / SC-001 | 6% / 8% / 83% / 42% / 0% | 29% / 31% / 94% / 37% / 0% |
-| Recall by language: PHP / Java / JavaScript / Python | 7/16, 6/14, 3/8, 6/28 | 11/16, 6/14, 5/8, 8/28 |
+| Recall, 73 known-vulnerable locations (12 of 13 realistic repos; outline could not be fetched) | 33% (24) | 41% (30) |
+| Recall WEB-002 / WEB-005 / WEB-006 / SC-006 / SC-001 | 6% (1/17) / 8% (1/13) / 83% (15/18) / 37% (7/19) / 0% (0/6) | 29% (5/17) / 31% (4/13) / 83% (15/18) / 32% (6/19) / 0% (0/6) |
+| Recall by language: PHP / Java / JavaScript / Python | 7/16, 6/14, 3/8, 5/28 | 11/16, 6/14, 5/8, 5/28 |
 
-Reading: SEC-SC-006 precision and PHP/JavaScript recall improved. **Python recall barely generalised** (the Python detectors recovered 18 of 19 known locations on the repositories used to build them, but only 8 of 28 on the unseen set), Java recall did not change, SEC-SC-001 recall stayed at zero, SEC-SC-006 recall dipped by one location, and no sampled finding in realistic code was shown to be exploitable. WEB-005 (21 findings) and SC-001 samples are small.
+Reading: PHP and JavaScript recall improved (PHP 7 to 11 of 16, JavaScript 3 to 5 of 8). **Python recall did not improve on the unseen set: 5 of 28 before and after** (the Python detectors recovered 18 of 19 known locations on the repositories used to build them). Java recall did not change, SEC-SC-001 recall stayed at zero, SEC-SC-006 recall dipped by one location (7 to 6 of 19), SEC-WEB-006 recall was unchanged (15 of 18), and no sampled finding in realistic code was shown to be exploitable. WEB-005 and SC-001 samples are small.
+
+**Cost next to the recall gain.** On the OWASP Benchmark (set 4) the share of designed-benign look-alikes flagged rose from 15% to 27%, Python command injection benign cases from 0% to 40%, and Java SQL benign cases from 78% to 90%. On the realistic repositories of set 3 the findings changed as follows: web rules 911 to 876, supply-chain 837 to 694, api 19 to 19; 252 baseline findings disappeared and 56 new findings appeared (43 WEB-002, 7 WEB-006, 6 WEB-005). **The new findings in realistic repositories are unlabelled**, so any change in strict precision on them is unmeasured. Strict precision is 0% on every labelled sample for both versions. The documented labelled sample reproduces 91 of the 105 labelled findings on re-run.
 
 Set 3 repositories (pinned commits). Realistic: ansible/ansible cd313f0, symfony/demo f42980c, excalidraw/excalidraw 5681e7d, laravel/framework 321caf7, jenkinsci/jenkins 3209f9a, keycloak/keycloak 549623e1, matomo-org/matomo 53047c4, mitmproxy/mitmproxy 0466185, n8n-io/n8n afd87867, outline/outline 8e7b1fa, spring-projects/spring-boot ebb5e11c, sqlalchemy/sqlalchemy 9c88919, WordPress/WordPress 0761560. Vulnerable: dolevf/Damn-Vulnerable-GraphQL-Application a961308, snyk-labs/nodejs-goof add14ba, Audi-1/sqli-labs e96f217, payatu/Tiredful-API 0134124, erev0s/VAmPI f16052d, SasanLabs/VulnerableApp c44987a, Contrast-Security-OSS/vulnpy b81885e, fportantier/vulpy 5249cc8, OWASP/wrongsecrets 692b475, s4n7h0/xvwa fb30fa5.
 
 ---
-# Hold-out set 4 (OWASP Benchmark and hand-curated apps): recall gained, false positives on benign look-alikes rose
+# Set 4 (OWASP Benchmark and hand-curated apps): recall gained, false positives on benign look-alikes rose
 
 A fourth set (14 repositories: realistic Python/Java projects, five hand-curated vulnerable apps, and the OWASP Benchmark for Java and Python) adds a direct false-positive measure: the Benchmark marks each test case as really vulnerable or as a designed benign look-alike (260 vulnerable and 210 benign locations were scored; hand-curated entries are all vulnerable).
 
@@ -69,3 +73,6 @@ A fourth set (14 repositories: realistic Python/Java projects, five hand-curated
 
 So the rework found more of the vulnerable code, but it also **flags more of the deliberately benign cases**, most of all in Java SQL and Python command execution. The Benchmark is a synthetic worst case for pattern-based tools (its flows are routed through helper methods and dead branches), so these figures are not a prediction for ordinary code, but the direction is a real cost. Pattern precision on the realistic repositories of this set was 90% (53 of 59 sampled findings genuine patterns) for the original rules; it was not re-sampled for the new rules.
 
+---
+## Re-measurement 2026-12
+The set 3 and set 4 numbers were re-measured independently on a rebase onto v0.3.1. Set 4 reproduced the figures above. Set 3 differed and the figures above are the re-measured ones: recall 34% to 45% became 33% (24 of 73) to 41% (30 of 73), SEC-SC-006 recall 42% to 37% became 37% (7 of 19) to 32% (6 of 19), SEC-WEB-006 recall 94% became 83%, Python recall 6/28 to 8/28 became 5/28 to 5/28 (no improvement), and the re-measurement covers 12 of the 13 realistic repositories because `outline` could not be fetched. Sets 1 and 2 are labelled as training evidence for round 2.
