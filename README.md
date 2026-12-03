@@ -176,6 +176,10 @@ The runner is offline and read-only: it has no network code, never follows symli
 | Lock in | Generate a regression test for the fixed behavior | `security-skills regression generate` |
 | Before release | Standard or Deep audit; read the untested list, not just the findings | `security-reporting`, `REPORT.md` |
 
+### Agent workflows (roles, tasks and strict protocol)
+
+The [`workflows/`](workflows/README.md) folder has one `AGENTS.md` per workflow (threat modeling, secure coding, authn/authz, secrets, security unit testing, code review, vulnerability triage and fix, CI/CD, and scoped audits). Each defines the roles (orchestrator, specialist, independent reviewer, verifier, human owner), the ordered jobs with the evidence each must leave, and numbered MUST / MUST NOT rules. Copy the one you need into your project's `AGENTS.md`. They are guidance for an agent, not enforcement: check the evidence they ask for.
+
 ### Make your agent load the developer skills
 
 Agents often answer security questions from memory instead of loading a skill. In our small pilot, adding this block to your project's `CLAUDE.md` (or `AGENTS.md`) made the agent load a skill in every run (20 of 20), where it loaded none without it (0 of 16 runs with the skills installed and no hint). It also tells the agent that security matters, so some of any improvement in outcomes may come from that alone.

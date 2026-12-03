@@ -33,6 +33,7 @@ INCLUDE = [
     "docs/VERIFICATION.md", "docs/RULE-ACCURACY.md", "docs/RULE-ACCURACY-FIELD*.md", "docs/RELEASE-GATES.md",
     "docs/THIRD-PARTY.md", "docs/PHASE0-AUDIT.md", "docs/CATALOG.md", "docs/methodology/*.md",
     "docs/dynamic-testing.md", "docs/EXTERNAL-TOOLS.md", "docs/REGRESSION-FRAMEWORKS.md",
+    "workflows/*.md", "workflows/*/AGENTS.md",
 ]
 EXCLUDE = [
     "**/__pycache__/**", "**/*.pyc", "**/.pytest_cache/**", "**/*.egg-info/**",
