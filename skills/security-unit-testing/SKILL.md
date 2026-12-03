@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read/write and a shell. Python 3.10+ with pytest, or Node 18+ with Jest/Vitest. Offline; no network, scanners or live hosts needed.
 metadata:
   author: security-test-automation contributors
-  version: "0.3.1"
+  version: "0.3.2"
   category: test
 ---
 

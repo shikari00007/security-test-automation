@@ -1,6 +1,6 @@
 [project]
 name = "security-test-automation"
-version = "0.3.1"
+version = "0.3.2"
 description = "Developer Preview: Agent Skills and an offline-first static security audit runner for application development"
 requires-python = ">=3.10"
 readme = "README.md"

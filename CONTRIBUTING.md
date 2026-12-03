@@ -83,7 +83,7 @@ Steps:
    license: MIT
    compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline).
    metadata:
-     version: "0.3.1"
+     version: "0.3.2"
      author: security-test-automation contributors
    ---
    ```

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read/write access to the repo. Optional Python 3 (stdlib only) for the bundled threat-model linter. No network required.
 metadata:
   author: security-test-automation contributors
-  version: "0.3.1"
+  version: "0.3.2"
   category: design
 ---
 
