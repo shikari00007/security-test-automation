@@ -2,7 +2,7 @@
 name: security-finding-validation
 description: "Use when the user says things like \"is this finding real\", \"is this semgrep/bandit/scanner result a false positive\", \"validate these candidate findings\", \"second opinion with fresh eyes\", \"confirm these before we assign severity\", \"settle whether SEC-14 is bogus\", or \"is the vulnerable dependency actually reachable\". Runs an independent fresh-context verifier that sees only the evidence packet and sets verdict confirmed, needs_validation or rejected, before severity or a regression test. Not for: initial discovery (use the domain skills), prioritizing or ranking already-confirmed findings, exploiting beyond minimal proof, live testing without written scope, or re-running a CLI alone. Related: api-security-testing, web-security-testing, supply-chain-security."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Finding Validation
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Reduce false positives and anchoring. The discoverer packages evidence; a separate verifier with no discovery context tries to refute it. This differs from the CLI's automated re-execution, which only re-runs the rule; the independent verifier judges reachability, impact and context.
 

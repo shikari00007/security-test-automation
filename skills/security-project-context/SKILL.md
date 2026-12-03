@@ -2,7 +2,7 @@
 name: security-project-context
 description: "Captures and maintains the facts a security review depends on: app type and stack, trust boundaries, auth model, data classes, environments, test accounts (never secrets), ignore paths and authorization scope, in one reviewable context record. Use when a review needs shared assumptions, before planning checks, or when scope or architecture changed. Not for: executing tests (security-do), choosing checks (security-test-strategy), or storing credentials of any kind."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Project Context
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Produce a small context record that every other security skill reads, so assumptions are explicit and scope is written down once. Nothing here contacts a system.
 

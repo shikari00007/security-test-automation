@@ -22,13 +22,17 @@ INCLUDE = [
     "skills/*", "skills/**",
     "security_runner/*.py", "security_runner/adapters/*.py", "security_runner/reporting/*.py",
     "security_runner/data/*.json", "security_runner/data/checks/*.json", "security_runner/data/schemas/*.json",
+    "security_runner/data/semgrep/*.yml", "security_runner/data/semgrep/*.txt",
+    "evals/*.json", "evals/skills/*.json",
     "fixtures/**",
     "tests/*.py",
     "scripts/build_release.py", "scripts/release_gate.py", "scripts/scan_restricted.py", "scripts/rule_accuracy.py",
     "scripts/verify_published.sh", "scripts/check_public_mit.py", "scripts/check_links.py",
+    "scripts/skill_evals.py", "scripts/skill_collisions.py",
     ".github/ISSUE_TEMPLATE/*", ".github/PULL_REQUEST_TEMPLATE.md",
     "docs/VERIFICATION.md", "docs/RULE-ACCURACY.md", "docs/RULE-ACCURACY-FIELD*.md", "docs/RELEASE-GATES.md",
     "docs/THIRD-PARTY.md", "docs/PHASE0-AUDIT.md", "docs/CATALOG.md", "docs/methodology/*.md",
+    "docs/dynamic-testing.md", "docs/EXTERNAL-TOOLS.md", "docs/REGRESSION-FRAMEWORKS.md",
 ]
 EXCLUDE = [
     "**/__pycache__/**", "**/*.pyc", "**/.pytest_cache/**", "**/*.egg-info/**",

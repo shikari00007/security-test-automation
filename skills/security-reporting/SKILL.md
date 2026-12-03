@@ -2,7 +2,7 @@
 name: security-reporting
 description: "Produces honest security reports from validated results in Markdown, JSON, SARIF and JUnit: coverage first, findings with redacted re-derivable evidence, verdicts, blocked and untested checks, remediation and limitations. Use when an audit finished and results must be summarized for developers, CI or reviewers. Not for: running tests (security-do), validating findings (security-finding-validation), or asserting that an application is secure."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Reporting
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Communicate what was tested, what was found, how sure we are, and what remains unknown. Reports never promote candidates to findings or hide blocked work.
 

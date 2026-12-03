@@ -2,7 +2,7 @@
 name: ios-security-testing
 description: "Reviews iOS apps (Xcode projects, Info.plist, entitlements, source, IPA metadata) for ATS exceptions, URL scheme and universal link handling, Keychain and storage use, WebView misuse, entitlement risks and transport security aligned to OWASP MASVS, offline first, simulator tests only under written scope. Use when the project has an .xcodeproj, Info.plist, entitlements or an IPA. Not for: Android, back-end APIs (api-security-testing), jailbreak or device instrumentation without authorization, App Store circumvention, credential attacks."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # iOS Security Testing
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Evaluate iOS configuration and source statically; keep simulator, LLDB and device work blocked until scope exists.
 

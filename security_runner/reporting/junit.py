@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from xml.sax.saxutils import quoteattr
+from xml.sax.saxutils import quoteattr as _qa
+
+from ._safe import strip_ctl
+
+
+def quoteattr(s: object) -> str:
+    return _qa(strip_ctl(s))
 
 
 def render(run: dict, cov: dict) -> str:

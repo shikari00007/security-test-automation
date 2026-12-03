@@ -2,7 +2,7 @@
 name: ai-llm-security
 description: "Reviews applications that embed LLMs, agents, RAG or MCP servers for prompt injection paths, excessive agency, insecure output handling, secret and data leakage, tool authorization, vector store tenant isolation and unbounded consumption by configuration, offline first; prompt evaluations only in an authorized isolated environment with synthetic data. Use when code imports LLM SDKs, defines agent tools, prompts, MCP servers or vector stores. Not for: model training research, jailbreaking third-party hosted services, testing production chatbots, credential attacks, or output quality evaluation."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # AI and LLM Application Security
 
-> **Developer Preview.** The AI/LLM static rules are experimental (no true positive observed in field checks, recall unmeasured), static results are candidates, and dynamic testing is unimplemented in the CLI.
+> **Developer Preview.** The AI/LLM static rules are experimental (no true positive observed in field checks, recall unmeasured), static results are candidates, and dynamic testing in the CLI is experimental and lab-only (off by default).
 
 Assess how untrusted text reaches a model and what the model's output can reach: tools, files, networks, databases, other users.
 

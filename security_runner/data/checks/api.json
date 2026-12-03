@@ -252,14 +252,14 @@
       "title": "Broken object-level authorization (two-identity test)",
       "category": "access-control",
       "mode": "dynamic",
-      "executor": "none",
+      "executor": "builtin-dynamic",
       "severity": "high",
       "confidence": "medium",
       "profiles": [
         "deep"
       ],
       "applies_to": {},
-      "expected_secure_behavior": "User B cannot read or modify objects owned by user A by changing object identifiers.",
+      "expected_secure_behavior": "An identity from one tenant cannot read another tenant's objects by id: the request returns 403/404.",
       "remediation": "Enforce object-level ownership checks on every identifier-based route and add a two-identity regression test.",
       "review_state": "reviewed",
       "standards": {
@@ -272,9 +272,12 @@
         ],
         "asvs": [
           "4.2.1"
+        ],
+        "other": [
+          "ASVS ids are v4.0.3 numbering"
         ]
       },
-      "maturity": "unimplemented"
+      "maturity": "experimental"
     },
     {
       "id": "SEC-API-051",
@@ -302,6 +305,230 @@
         "framework": "schemathesis"
       },
       "maturity": "unimplemented"
+    },
+    {
+      "id": "SEC-API-053",
+      "domain": "api",
+      "title": "Protected API endpoints answer unauthenticated requests with 401/403",
+      "category": "authentication",
+      "mode": "dynamic",
+      "executor": "builtin-dynamic",
+      "severity": "high",
+      "confidence": "medium",
+      "profiles": [
+        "deep"
+      ],
+      "applies_to": {
+        "requires": [
+          "running lab target",
+          "authorized scope file"
+        ]
+      },
+      "disruptive": false,
+      "high_impact": false,
+      "expected_secure_behavior": "Every non-public endpoint rejects requests that carry no credentials.",
+      "remediation": "Enforce authentication on every route by default (deny by default) and list public routes explicitly.",
+      "review_state": "reviewed",
+      "maturity": "experimental",
+      "standards": {
+        "cwe": [
+          "CWE-306"
+        ],
+        "owasp": [
+          "API2:2023"
+        ]
+      },
+      "regression": {
+        "supported": false,
+        "framework": "none"
+      }
+    },
+    {
+      "id": "SEC-API-054",
+      "domain": "api",
+      "title": "CORS does not allow untrusted origins",
+      "category": "configuration",
+      "mode": "dynamic",
+      "executor": "builtin-dynamic",
+      "severity": "medium",
+      "confidence": "medium",
+      "profiles": [
+        "deep"
+      ],
+      "applies_to": {
+        "requires": [
+          "running lab target",
+          "authorized scope file"
+        ]
+      },
+      "disruptive": false,
+      "high_impact": false,
+      "expected_secure_behavior": "Only explicitly trusted origins are reflected or allowed; '*' is never combined with credentials.",
+      "remediation": "Use an explicit origin allow-list; never reflect arbitrary Origin values.",
+      "review_state": "reviewed",
+      "maturity": "experimental",
+      "standards": {
+        "cwe": [
+          "CWE-942"
+        ],
+        "owasp": [
+          "API8:2023"
+        ]
+      },
+      "regression": {
+        "supported": false,
+        "framework": "none"
+      }
+    },
+    {
+      "id": "SEC-API-055",
+      "domain": "api",
+      "title": "Foreign Host headers are rejected",
+      "category": "configuration",
+      "mode": "dynamic",
+      "executor": "builtin-dynamic",
+      "severity": "low",
+      "confidence": "low",
+      "profiles": [
+        "deep"
+      ],
+      "applies_to": {
+        "requires": [
+          "running lab target",
+          "authorized scope file"
+        ]
+      },
+      "disruptive": false,
+      "high_impact": false,
+      "expected_secure_behavior": "Requests whose Host header is not an allowed host are rejected (DNS-rebinding and host-header attacks).",
+      "remediation": "Configure an allowed-hosts list in the server/framework and reject others.",
+      "review_state": "reviewed",
+      "maturity": "experimental",
+      "standards": {
+        "cwe": [
+          "CWE-20"
+        ],
+        "owasp": [
+          "API8:2023"
+        ]
+      },
+      "regression": {
+        "supported": false,
+        "framework": "none"
+      }
+    },
+    {
+      "id": "SEC-API-056",
+      "domain": "api",
+      "title": "API responses carry baseline security headers",
+      "category": "configuration",
+      "mode": "dynamic",
+      "executor": "builtin-dynamic",
+      "severity": "low",
+      "confidence": "low",
+      "profiles": [
+        "deep"
+      ],
+      "applies_to": {
+        "requires": [
+          "running lab target",
+          "authorized scope file"
+        ]
+      },
+      "disruptive": false,
+      "high_impact": false,
+      "expected_secure_behavior": "Responses include X-Content-Type-Options: nosniff, and authenticated responses are not cacheable by shared caches.",
+      "remediation": "Add the headers in middleware or the reverse proxy; send Cache-Control: no-store for authenticated data.",
+      "review_state": "reviewed",
+      "maturity": "experimental",
+      "standards": {
+        "cwe": [
+          "CWE-524"
+        ],
+        "owasp": [
+          "API8:2023"
+        ]
+      },
+      "regression": {
+        "supported": false,
+        "framework": "none"
+      }
+    },
+    {
+      "id": "SEC-API-057",
+      "domain": "api",
+      "title": "Role-based function-level authorization matrix (BFLA)",
+      "category": "access-control",
+      "mode": "dynamic",
+      "executor": "builtin-dynamic",
+      "severity": "high",
+      "confidence": "medium",
+      "profiles": [
+        "deep"
+      ],
+      "applies_to": {
+        "requires": [
+          "running lab target",
+          "authorized scope file"
+        ]
+      },
+      "disruptive": false,
+      "high_impact": false,
+      "expected_secure_behavior": "Each role can call only the operations its declared permissions grant; every other role and unauthenticated clients get 401/403.",
+      "remediation": "Guard every route with an explicit permission dependency (deny by default) and add a role x endpoint regression test derived from the permission map.",
+      "review_state": "reviewed",
+      "maturity": "experimental",
+      "standards": {
+        "cwe": [
+          "CWE-862"
+        ],
+        "owasp": [
+          "A01:2021",
+          "API5:2023"
+        ]
+      },
+      "regression": {
+        "supported": false,
+        "framework": "none"
+      }
+    },
+    {
+      "id": "SEC-API-058",
+      "domain": "api",
+      "title": "Broken object-level authorization on harvested object ids (list-harvest, two tenants)",
+      "category": "access-control",
+      "mode": "dynamic",
+      "executor": "builtin-dynamic",
+      "severity": "high",
+      "confidence": "medium",
+      "profiles": [
+        "deep"
+      ],
+      "applies_to": {
+        "requires": [
+          "running lab target",
+          "authorized scope file"
+        ]
+      },
+      "disruptive": false,
+      "high_impact": false,
+      "expected_secure_behavior": "An identity from one tenant cannot read another tenant's objects (harvested from list endpoints) via the matching item routes: 403/404.",
+      "remediation": "Scope every identifier-based query by the caller's tenant/ownership and add a two-tenant regression test per resource.",
+      "review_state": "reviewed",
+      "maturity": "experimental",
+      "standards": {
+        "cwe": [
+          "CWE-639"
+        ],
+        "owasp": [
+          "A01:2021",
+          "API1:2023"
+        ]
+      },
+      "regression": {
+        "supported": false,
+        "framework": "none"
+      }
     }
   ]
 }

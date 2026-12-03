@@ -2,7 +2,7 @@
 name: cloud-kubernetes-security
 description: "Reviews infrastructure-as-code and manifests (Terraform, CloudFormation, Kubernetes YAML, Helm, Kustomize, Dockerfiles) for public exposure, over-broad IAM and RBAC, privileged pods, missing network policy, unencrypted storage and secrets in manifests, offline; live cluster or cloud API audits only with written scope. Use when the project contains IaC or Kubernetes files, or the user asks for a cloud or Kubernetes review. Not for: attacking running clusters or cloud accounts, production changes, application-code review (web/api skills), credential attacks."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Cloud and Kubernetes Security
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Evaluate declared infrastructure and workload configuration; treat live cluster inspection as a separate, authorized, read-only step.
 

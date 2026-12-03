@@ -2,7 +2,7 @@
 name: security-do
 description: "Single natural-language entry point for security audits: interprets requests like 'Audit this application using the Standard profile', asks the configuration questions (app type, profile, path, static vs authorized dynamic, independent verification, regression tests, report formats, environment and scope), then orchestrates the other security skills and the optional CLI. Use when the user wants a security audit, review, scan plan or retest of a local project. Not for: probing live hosts without written scope, credential attacks, DoS, production testing, or pure reporting of existing results (security-reporting)."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Do
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Turn a plain request into a bounded, auditable run. Ask only what is missing, default to the safest option, show the plan for approval, then run skills in order and produce honest coverage.
 

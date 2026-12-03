@@ -112,9 +112,12 @@ class MetadataTests(unittest.TestCase):
 
     def test_planned_and_external(self):
         by = {c["id"]: c for c in load_checks()}
-        for cid in ("SEC-WEB-050", "SEC-WEB-051", "SEC-WEB-052", "SEC-API-050", "SEC-API-051"):
+        for cid in ("SEC-WEB-051", "SEC-API-051"):                     # still planned-only
             self.assertEqual(by[cid]["executor"], "none")
             self.assertEqual(by[cid]["profiles"], ["deep"])
+        for cid in ("SEC-WEB-050", "SEC-WEB-052", "SEC-API-050"):      # promoted to experimental lab-only dynamic checks
+            self.assertEqual((by[cid]["mode"], by[cid]["executor"], by[cid]["maturity"]), ("dynamic", "builtin-dynamic", "experimental"))
+            self.assertNotIn(cid, RULES)                                # never a static rule
         self.assertEqual(by["SEC-WEB-051"]["mode"], "hybrid")
         sc20 = by["SEC-SC-020"]
         self.assertEqual((sc20["mode"], sc20["executor"], sc20["rule"]), ("static", "external", "osv-scanner"))

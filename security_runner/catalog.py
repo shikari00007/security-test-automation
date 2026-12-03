@@ -67,4 +67,13 @@ def validate_checks() -> list[str]:
     for rid in adapters.RULES:
         if rid not in checks():
             problems.append(f"{rid}: rule has no reviewed metadata")
+    from .dynamic.checks import REGISTRY as DYN      # registry only; importing it opens no sockets
+    for cid, c in checks().items():
+        if c["executor"] == "builtin-dynamic" and cid not in DYN:
+            problems.append(f"{cid}: builtin-dynamic check has no registered dynamic implementation")
+        if cid in DYN and c["executor"] != "builtin-dynamic":
+            problems.append(f"{cid}: dynamic implementation registered but metadata executor is {c['executor']}")
+    for rid in DYN:
+        if rid not in checks():
+            problems.append(f"{rid}: dynamic check has no reviewed metadata")
     return problems

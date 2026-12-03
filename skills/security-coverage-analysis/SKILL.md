@@ -2,7 +2,7 @@
 name: security-coverage-analysis
 description: "Interprets a security run's coverage ledger: applicable vs executed vs blocked vs not-applicable counts, pass/fail/inconclusive outcomes, verified vs unverified findings, and the gaps that remain, always with denominators. Use when asked 'what was actually tested?', 'is it secure?', or to compare runs or decide what to unblock. Not for: choosing checks up front (security-test-strategy), producing the final report (security-reporting), or claiming a system is secure."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Coverage Analysis
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Make coverage honest. Convert raw results into a ledger that shows what ran, what did not and why, and what that does and does not prove.
 

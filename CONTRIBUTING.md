@@ -196,7 +196,7 @@ The project supports development-time, authorized security validation.
 
 - Prefer offline, read-only inspection and bounded tests against the inert fixtures.
 - **Never contribute** credential stuffing or brute forcing, denial-of-service or load testing, destructive tests, persistence, lateral movement, evasion, exploitation of third parties, or any default behavior that touches live hosts.
-- Active or dynamic testing may only be added as a separately designed, security-reviewed adapter that requires an explicit authorization scope, an allow-listed non-production target and demonstrable isolation. Until then dynamic checks stay `unimplemented`.
+- Active or dynamic testing may only be added as a separately designed, security-reviewed adapter that requires an explicit authorization scope, an allow-listed non-production target and demonstrable isolation. The experimental lab-only runner (`docs/dynamic-testing.md`) is the only such adapter; any further dynamic check must keep its loopback guard, explicit scope, budgets and redacted request log, and stays `experimental` until field evidence exists.
 - Do not commit live secrets, customer data, private source or internal test data.
 - Do not commit third-party checklists, normalized or derived copies of them, or any proprietary material without verified redistribution rights. Citing a source does not grant permission to copy it.
 

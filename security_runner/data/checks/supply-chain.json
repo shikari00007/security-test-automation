@@ -251,7 +251,7 @@
     {
       "id": "SEC-SC-020",
       "domain": "supply-chain",
-      "title": "Known-vulnerable dependencies (OSV)",
+      "title": "Known-vulnerable dependencies (OSV, offline database)",
       "category": "dependency-management",
       "mode": "static",
       "executor": "external",
@@ -268,11 +268,12 @@
           "requirements*.txt",
           "poetry.lock",
           "Pipfile.lock",
+          "go.mod",
           "go.sum"
         ]
       },
-      "expected_secure_behavior": "No dependency version in the lockfiles matches a published advisory.",
-      "remediation": "Run osv-scanner against lockfiles, upgrade or patch vulnerable packages and gate CI on new findings.",
+      "expected_secure_behavior": "No dependency version in the supported lockfiles matches an advisory in the locally cached OSV database.",
+      "remediation": "Upgrade or patch the reported packages and gate CI on new findings. Refresh the offline database with `security-skills tools update-db osv-scanner` before relying on a pass.",
       "review_state": "reviewed",
       "standards": {
         "cwe": [
@@ -286,7 +287,88 @@
         ]
       },
       "rule": "osv-scanner",
-      "maturity": "unimplemented"
+      "maturity": "experimental"
+    },
+    {
+      "id": "SEC-SC-021",
+      "domain": "supply-chain",
+      "title": "Hard-coded secrets in repository files (gitleaks)",
+      "category": "secrets-management",
+      "mode": "static",
+      "executor": "external",
+      "severity": "high",
+      "confidence": "medium",
+      "profiles": [
+        "standard",
+        "deep"
+      ],
+      "applies_to": {
+        "file_globs": [
+          "*"
+        ]
+      },
+      "expected_secure_behavior": "No file in the scanned set (working-tree files gitleaks examines; excludes VCS history, vendored/build directories and gitleaks' allowlisted paths) contains a credential matched by the pinned gitleaks default ruleset.",
+      "remediation": "Revoke and rotate the exposed credential, remove it from the repository and its history, and load secrets from a secret manager or environment at runtime.",
+      "review_state": "reviewed",
+      "standards": {
+        "cwe": [
+          "CWE-798"
+        ],
+        "owasp": [
+          "A07:2021"
+        ],
+        "asvs": [
+          "2.10.4"
+        ]
+      },
+      "rule": "gitleaks",
+      "maturity": "experimental"
+    },
+    {
+      "id": "SEC-WEB-100",
+      "domain": "web",
+      "title": "SAST with bundled local Semgrep rules",
+      "category": "injection",
+      "mode": "static",
+      "executor": "external",
+      "severity": "medium",
+      "confidence": "low",
+      "profiles": [
+        "standard",
+        "deep"
+      ],
+      "applies_to": {
+        "file_globs": [
+          "*.py",
+          "*.js",
+          "*.jsx",
+          "*.ts",
+          "*.tsx",
+          "*.java",
+          "*.mjs",
+          "*.cjs"
+        ]
+      },
+      "expected_secure_behavior": "No source file matches the bundled risky-call patterns (command execution, dynamic code evaluation, unsafe deserialization, DOM HTML sinks) with non-constant input.",
+      "remediation": "Replace the flagged call with a safe API (argument arrays without a shell, SafeLoader, textContent), validate input at the boundary, and review whether the value is attacker-controlled.",
+      "review_state": "reviewed",
+      "standards": {
+        "cwe": [
+          "CWE-78",
+          "CWE-79",
+          "CWE-95",
+          "CWE-502"
+        ],
+        "owasp": [
+          "A03:2021"
+        ],
+        "asvs": [
+          "5.2.4",
+          "5.3.3"
+        ]
+      },
+      "rule": "semgrep",
+      "maturity": "experimental"
     }
   ]
 }

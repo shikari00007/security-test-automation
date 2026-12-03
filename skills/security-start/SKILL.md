@@ -2,7 +2,7 @@
 name: security-start
 description: "Entry point that detects what a local project is (web, API, Android, iOS, desktop, supply chain, cloud/Kubernetes, AI/LLM), explains the evidence, suggests a Quick/Standard/Deep profile and lists the skills and access needed. Use when the user opens a repository and asks where to begin a security review, what applies, or which security skills to run. Not for: running the audit itself (use security-do), writing findings (security-reporting), or scanning any live host."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Start
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Orient the user. Inspect only the local path they chose, show which security domains apply with evidence and confidence, propose a profile, and hand off. This skill executes nothing active.
 

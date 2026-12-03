@@ -1,0 +1,2 @@
+# pinned, known-vulnerable on purpose (test fixture)
+jinja2==2.10

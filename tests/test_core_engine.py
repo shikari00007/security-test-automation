@@ -281,7 +281,7 @@ def test_findings_verification_and_regression_red_green(proj, tmp_path):
     fixed.mkdir()
     write(fixed, "requirements.txt", "flask==3.0.0\n")
     write(fixed, "app.py", VULN_PY.replace("verify=False", "verify=True"))
-    res = regression.verify_red_green(test, proj, fixed)
+    res = regression.verify_red_green(test, proj, fixed, allow_execute=True)
     assert res["ok"], res
 
 
@@ -439,3 +439,53 @@ def test_default_gate_trips_on_high_confidence_fixture_and_not_on_secure():
     with tempfile.TemporaryDirectory() as t:
         assert main(["audit", str(fx / "vulnerable"), "--output-dir", t + "/v"]) == 1
         assert main(["audit", str(fx / "secure"), "--output-dir", t + "/s"]) == 0
+
+
+def test_external_checks_blocked_by_default_and_never_pass_without_a_tool(tmp_path):
+    """Default (offline) audit never executes an external tool; the three external checks stay blocked."""
+    out = tmp_path / "o"
+    assert main(["audit", str(ROOT / "fixtures" / "external" / "secure"), "--type", "web",
+                 "--output-dir", str(out), "--fail-on", "never"]) == 0
+    r = json.loads((out / "run.json").read_text())
+    recs = {x["check_id"]: x for x in r["executions"]}
+    for cid in ("SEC-SC-020", "SEC-SC-021", "SEC-WEB-100"):
+        assert recs[cid]["status"] == "blocked" and recs[cid]["outcome"] is None and "external" not in recs[cid]
+    assert r["policy"]["external_tools"] is False and r["policy"]["allowed_tools"] == []
+
+
+def test_tools_subcommand_registered():
+    from security_runner.cli import parser
+    assert parser().parse_args(["tools", "status"]).action == "status"
+    assert parser().parse_args(["tools", "install", "gitleaks"]).name == "gitleaks"
+    assert parser().parse_args(["tools", "update-db", "osv-scanner"]).action == "update-db"
+
+
+def _fake_run(orig, executions):
+    def f(*a, **k):
+        run = orig(*a, **k)
+        base = next(e for e in run["executions"] if e["check_id"] == "SEC-SC-021")
+        run["findings"] = []
+        run["executions"] = [{**base, "assets": [], "observations": [], **e} for e in executions]
+        return run
+    return f
+
+
+@pytest.mark.parametrize("rec,flag_ext,rc", [
+    ({"check_id": "SEC-SC-021", "status": "blocked", "outcome": None, "reason": "gitleaks not installed"}, True, 1),
+    ({"check_id": "SEC-SC-021", "status": "executed", "outcome": "inconclusive", "reason": ""}, True, 1),
+    ({"check_id": "SEC-SC-021", "status": "executed", "outcome": "pass", "reason": ""}, True, 0),
+    ({"check_id": "SEC-SC-021", "status": "blocked", "outcome": None, "reason": "external tools are off"}, False, 0),   # not opted in
+])
+def test_cli_gate_fails_on_unclean_opted_in_external_tool(proj, tmp_path, monkeypatch, capsys, rec, flag_ext, rc):
+    from security_runner import cli, engine as eng
+    monkeypatch.setattr(eng, "run_audit", _fake_run(eng.run_audit, [rec]))
+    monkeypatch.setattr(verification, "verify_run", lambda *a, **k: {"valid": True, "errors": []})
+    argv = ["audit", str(proj), "--output-dir", str(tmp_path / "o"), "--no-verify", "--fail-on", "high"]
+    if flag_ext:
+        argv += ["--external-tools", "auto"]
+    got = cli.main(argv)
+    err = capsys.readouterr().err
+    assert got == rc, err
+    if rc:
+        assert "external tool" in err and "SEC-SC-021" in err
+    assert cli.main(argv[:-2] + ["--fail-on", "never"] + (["--external-tools", "auto"] if flag_ext else [])) == 0

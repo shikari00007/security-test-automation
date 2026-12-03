@@ -92,7 +92,7 @@ def test_documented_cli_subcommands_exist():
     text = (ROOT / "CONTRIBUTING.md").read_text() + (ROOT / "README.md").read_text()
     for m in set(re.findall(r"(?:python -m security_runner|security-skills) ([a-z]+(?: [a-z-]+)?)", text)):
         top = m.split()[0]
-        assert top in {"detect", "plan", "audit", "verify", "confirm", "coverage", "rerun", "regression", "catalog", "skills"}, m
+        assert top in {"detect", "plan", "audit", "verify", "confirm", "coverage", "rerun", "regression", "catalog", "skills", "dynamic", "tools"}, m
 
 
 def test_pyproject_structure_is_valid():

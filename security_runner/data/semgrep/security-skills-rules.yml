@@ -1,0 +1,108 @@
+# Bundled, local-only Semgrep ruleset for security-skills (SEC-WEB-100).
+# Written for this project. The runner never fetches rules from any registry.
+# Findings are CANDIDATES: each rule matches a risky call pattern, not a proven exploit path.
+rules:
+  - id: sec-skills.python.subprocess-shell-true
+    languages: [python]
+    severity: WARNING
+    message: subprocess call with shell=True; a non-constant command string enables OS command injection
+    metadata: {cwe: ["CWE-78"], confidence: MEDIUM}
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+      - pattern-not: subprocess.$FUNC("...", ..., shell=True, ...)
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: ^(run|call|Popen|check_call|check_output)$
+
+  - id: sec-skills.python.os-system-dynamic
+    languages: [python]
+    severity: WARNING
+    message: os.system with a non-constant command; possible OS command injection
+    metadata: {cwe: ["CWE-78"], confidence: MEDIUM}
+    patterns:
+      - pattern: os.system($CMD)
+      - pattern-not: os.system("...")
+
+  - id: sec-skills.python.eval-exec-dynamic
+    languages: [python]
+    severity: ERROR
+    message: eval/exec on a non-constant value; possible code injection
+    metadata: {cwe: ["CWE-95"], confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+      - pattern-not: exec("...")
+
+  - id: sec-skills.python.yaml-unsafe-load
+    languages: [python]
+    severity: WARNING
+    message: yaml.load without a safe loader can construct arbitrary Python objects
+    metadata: {cwe: ["CWE-502"], confidence: HIGH}
+    patterns:
+      - pattern: yaml.load($X)
+      - pattern-not: yaml.load($X, Loader=yaml.SafeLoader)
+      - pattern-not: yaml.load($X, Loader=yaml.CSafeLoader)
+
+  - id: sec-skills.python.pickle-loads
+    languages: [python]
+    severity: WARNING
+    message: pickle deserialization of data that may be attacker-controlled
+    metadata: {cwe: ["CWE-502"], confidence: MEDIUM}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+
+  - id: sec-skills.js.eval-dynamic
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval or new Function on a non-constant value; possible code injection
+    metadata: {cwe: ["CWE-95"], confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(..., $X)
+      - pattern-not: eval("...")
+
+  - id: sec-skills.js.innerhtml-dynamic
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: assignment of a non-constant value to innerHTML/outerHTML; possible DOM XSS
+    metadata: {cwe: ["CWE-79"], confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+
+  - id: sec-skills.js.child-process-exec-dynamic
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: child_process.exec with a non-constant command string; possible OS command injection
+    metadata: {cwe: ["CWE-78"], confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: child_process.exec($CMD, ...)
+          - pattern: child_process.execSync($CMD, ...)
+      - pattern-not: child_process.exec("...", ...)
+      - pattern-not: child_process.execSync("...", ...)
+
+  - id: sec-skills.java.runtime-exec-dynamic
+    languages: [java]
+    severity: WARNING
+    message: Runtime.exec with a non-constant command; possible OS command injection
+    metadata: {cwe: ["CWE-78"], confidence: MEDIUM}
+    patterns:
+      - pattern: Runtime.getRuntime().exec($CMD)
+      - pattern-not: Runtime.getRuntime().exec("...")
+
+  - id: sec-skills.java.weak-digest
+    languages: [java]
+    severity: INFO
+    message: MD5/SHA-1 MessageDigest; not suitable for security purposes
+    metadata: {cwe: ["CWE-328"], confidence: HIGH}
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")

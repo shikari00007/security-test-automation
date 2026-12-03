@@ -38,7 +38,7 @@ def _policy(args) -> Policy:
         raise PolicyError(f"--mode {args.mode} requires --scope <file> (authorization, allow-listed targets, isolation)")
     if args.mode == "offline" and scope is not None:
         raise PolicyError("--scope supplied but --mode is offline; choose --mode lab|staging to use it")
-    return engine.tool_policy(args.mode, scope)
+    return engine.tool_policy(args.mode, scope, getattr(args, "external_tools", None))
 
 
 def cmd_detect(a):
@@ -70,7 +70,8 @@ def cmd_audit(a):
     formats = reporting.parse_formats(a.report)
     target = Path(a.target).resolve(strict=True)
     out = _out_dir(a.output_dir, target)
-    run = engine.run_audit(target, a.profile, _policy(a), a.type, key=_key(a))
+    pol = _policy(a)
+    run = engine.run_audit(target, a.profile, pol, a.type, key=_key(a))
     if not a.no_verify:
         verification.verify_findings(run, target)
         # findings changed after sealing: re-seal so the manifest covers verdicts
@@ -91,6 +92,18 @@ def cmd_audit(a):
     print("  note: static matches are CANDIDATES; only `security-skills confirm` (independent validation) makes a finding confirmed")
     print("  reports: " + ", ".join(str(p) for p in paths + [out / 'run.json']))
     gate = SEV_ORDER.index(a.fail_on) if a.fail_on != "never" else None
+    if gate is not None and pol.external_enabled:
+        # an opted-in external tool that ended blocked/inconclusive means that check gave no assurance: fail closed
+        chk_meta = catalog.checks()
+        for e in run["executions"]:
+            if chk_meta.get(e["check_id"], {}).get("executor") != "external":
+                continue
+            if e["status"] == "blocked":
+                print(f"gate: external tool {e['check_id']} blocked: {e.get('reason') or 'no reason recorded'}", file=sys.stderr)
+                return 1
+            if e["status"] == "executed" and e.get("outcome") == "inconclusive":
+                print(f"gate: external tool {e['check_id']} inconclusive: {(e.get('notes') or 'incomplete coverage')[:200]}", file=sys.stderr)
+                return 1
     if gate is not None:
         for f in run["findings"]:
             if a.gate == "confirmed":
@@ -152,11 +165,29 @@ def cmd_regression(a):
         f = next((x for x in run["findings"] if x["id"] == a.finding), None)
         if f is None:
             raise ValueError(f"finding {a.finding} not found")
-        p = regression.generate(f, run["target"]["path"], a.output_dir, a.framework, accept_candidate=a.accept_candidate)
-        exp = " [EXPERIMENTAL skeleton - not executed]" if a.framework != "pytest" else ""
-        print(f"proposed regression test written to {p} (source code untouched){exp}")
+        if f.get("status") == "confirmed":      # the CONFIRMED provenance label must not be forgeable by editing the file
+            bad = regression.results_integrity_error(run, _key(a))
+            if bad:
+                print(f"error: results integrity check failed ({bad}); refusing to label a test CONFIRMED. Re-seal with "
+                      "`security-skills confirm`, pass --hmac-key-env for signed runs, or use a candidate with --accept-candidate.",
+                      file=sys.stderr)
+                return 2
+        tgt = run["target"].get("path") or "."
+        base = a.base_url or (("http://" + run["target"]["host"]) if run["target"].get("host") else None)
+        opts = {"page_path": a.page_path} if a.page_path else None
+        try:
+            p = regression.generate(f, tgt, a.output_dir, a.framework, accept_candidate=a.accept_candidate,
+                                    base_url=base, options=opts)
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        print(f"proposed regression test written to {p} (source code untouched; run `regression verify` to prove red/green)")
         return 0
-    res = regression.verify_red_green(a.test, a.vulnerable, a.fixed)
+    try:
+        res = regression.verify_red_green(a.test, a.vulnerable, a.fixed, allow_execute=a.allow_execute)
+    except (ValueError, RuntimeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     print(json.dumps(res, indent=2))
     return 0 if res["ok"] else 1
 
@@ -174,6 +205,82 @@ def cmd_catalog(a):
     probs = catalog.validate_checks()
     print(json.dumps({"valid": not probs, "problems": probs, "checks": len(catalog.checks())}, indent=2))
     return 0 if not probs else 3
+
+
+def cmd_dynamic(a):
+    """EXPERIMENTAL lab-only dynamic testing. The network-capable package is imported only here."""
+    from .dynamic import runner
+    if a.action == "verify":
+        res = runner.verify_dynamic_run(_load(a.run), _key(a))
+        print(json.dumps(res, indent=2))
+        return 0 if res["valid"] else 3
+    if not (a.base_url and a.scope and a.profile_file and a.identities):
+        raise ValueError("dynamic run needs --base-url, --scope, --profile-file and --identities")
+    scope = load_scope(a.scope)
+    try:
+        run = runner.run_dynamic(a.base_url, scope, _load(a.profile_file), _load(a.identities),
+                                 a.checks.split(",") if a.checks else None, key=_key(a))
+    except (runner.ScopeViolation, runner.BudgetExceeded) as e:
+        print(f"error: refused by the lab guard: {e}", file=sys.stderr)
+        return 2
+    chk = runner.verify_dynamic_run(run, _key(a))
+    jpath, mpath = runner.write_artifacts(run, a.output_dir, chk)      # evidence is persisted even when self-verify fails
+    if not chk["valid"]:
+        print("integrity check failed (artifacts still written to " + str(jpath.parent) + "):\n  " + "\n  ".join(chk["errors"]),
+              file=sys.stderr)
+        return 3
+    out = jpath.parent
+    st = {}
+    for r in run["executions"]:
+        k = r["outcome"] if r["status"] == "executed" else r["status"]
+        st[k] = st.get(k, 0) + 1
+    print(f"dynamic run {run['run_id']} (EXPERIMENTAL, lab-only) target={run['target']['host']} requests={len(run['requests'])}: {st}")
+    print(f"  reports: {out / 'dynamic-run.json'}, {out / 'DYNAMIC-REPORT.md'}")
+    print("  note: failing checks are CANDIDATES; confirm with independent validation")
+    return 1 if any(r["outcome"] == "fail" for r in run["executions"]) else 0
+
+
+def cmd_tools(a):
+    from .external import db as osvdb, install, runtime
+    from .external.registry import TOOLS, arch, tools_dir
+    if a.action == "status":
+        out = {"tools_dir": str(tools_dir()), "arch": arch(),
+               "network_isolation_available": runtime.can_isolate_network(), "tools": {}}
+        for name, t in TOOLS.items():
+            ok, why = runtime.readiness(name)
+            rec = {"pinned_version": t.version, "ready": ok, "reason": why}
+            try:
+                i = runtime.locate(name)
+                rec.update(installed=True, version=i.version, binary_sha256=i.binary_sha256, path=i.path)
+            except runtime.ToolUnavailable as e:
+                rec.update(installed=False, detail=str(e))
+            if t.needs_db:
+                di = osvdb.info()
+                rec["database"] = None if di is None else {"downloaded_at": di["downloaded_at"], "sha256": di["sha256"],
+                                                           "ecosystems": sorted(di["ecosystems"])}
+            out["tools"][name] = rec
+        print(json.dumps(out, indent=2))
+        return 0
+    try:
+        if a.action == "install":
+            names = sorted(TOOLS) if a.name == "all" else [a.name]
+            for n in names:
+                if n not in TOOLS:
+                    raise ValueError(f"unknown tool {n!r}; known: {sorted(TOOLS)} or 'all'")
+                rec = install.install(n)
+                print(f"installed {n} {rec['version']} (binary sha256 {rec['binary_sha256'][:16]}..., "
+                      f"asset sha256 {rec['asset_sha256'][:16]}... verified against pinned + published checksums)")
+            return 0
+        if a.name != "osv-scanner":
+            raise ValueError("update-db is only available for osv-scanner")
+        info = runtime.locate("osv-scanner")
+        print("downloading OSV databases (network access, user-initiated)...")
+        meta = osvdb.update(info)
+        print(json.dumps({"downloaded_at": meta["downloaded_at"], "ecosystems": meta["ecosystems"]}, indent=2))
+        return 0
+    except (install.InstallError, runtime.ToolUnavailable, RuntimeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
 
 def cmd_skills(a):
@@ -195,6 +302,9 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--profile", default="standard", choices=["quick", "standard", "deep"])
         p.add_argument("--mode", default="offline", choices=["offline", "lab", "staging"])
         p.add_argument("--scope", help="authorization scope JSON (required for --mode lab|staging)")
+        p.add_argument("--external-tools", choices=["off", "auto"], default=None,
+                       help="run installed, hash-verified external tools (osv-scanner, gitleaks, semgrep) offline; "
+                            "default off (env SECURITY_SKILLS_EXTERNAL_TOOLS=auto also enables)")
 
     p = sp.add_parser("detect"); p.add_argument("target"); p.set_defaults(fn=cmd_detect)
     p = sp.add_parser("plan"); common(p); p.add_argument("--output"); p.set_defaults(fn=cmd_plan)
@@ -212,10 +322,20 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--findings", action="store_true"); p.add_argument("--hmac-key-env"); p.set_defaults(fn=cmd_verify)
     p = sp.add_parser("coverage"); p.add_argument("results"); p.set_defaults(fn=cmd_coverage)
     p = sp.add_parser("rerun"); p.add_argument("results"); p.set_defaults(fn=cmd_rerun)
-    p = sp.add_parser("regression"); p.add_argument("action", choices=["generate", "verify"])
+    p = sp.add_parser("regression", description=regression.EXECUTE_WARNING.replace(" Re-run with --allow-execute to proceed.", ""),
+                      help="generate (and verify) executable regression tests for findings; `verify` executes code")
+    p.add_argument("action", choices=["generate", "verify"])
     p.add_argument("--results"); p.add_argument("--finding"); p.add_argument("--framework", default="pytest")
-    p.add_argument("--output-dir", default="./security-regression"); p.add_argument("--test")
-    p.add_argument("--vulnerable"); p.add_argument("--fixed")
+    p.add_argument("--output-dir", default="./security-regression"); p.add_argument("--test", help="verify: generated test file to run")
+    p.add_argument("--vulnerable", help="verify: source tree (pytest), loopback http://host:port, fixture:vulnerable, or a local .py app "
+                                         "that is EXECUTED (python app.py --port N)")
+    p.add_argument("--fixed", help="verify: like --vulnerable, for the fixed target")
+    p.add_argument("--allow-execute", action="store_true",
+                   help="verify: required. Acknowledges that the test file and any .py app are executed with your privileges; "
+                        "environment is scrubbed and rlimits apply, but loopback is not isolation")
+    p.add_argument("--hmac-key-env", help="generate: env var holding the key that signed the results file (checked for confirmed findings)")
+    p.add_argument("--base-url", help="loopback http://host:port the generated web test targets (default: the run's host)")
+    p.add_argument("--page-path", help="served page path for browser tests derived from static findings (SEC-WEB-001/002)")
     p.add_argument("--accept-candidate", action="store_true",
                    help="generate from a reproduced static candidate (test is labeled candidate-derived)")
     p.set_defaults(fn=cmd_regression)
@@ -226,6 +346,15 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--evidence-file", required=True); p.add_argument("--hmac-key-env"); p.set_defaults(fn=cmd_confirm)
     p = sp.add_parser("catalog"); p.add_argument("action", choices=["checks", "validate-checks", "import", "validate", "stats", "list"])
     p.add_argument("rest", nargs=argparse.REMAINDER); p.set_defaults(fn=cmd_catalog)
+    p = sp.add_parser("dynamic", help="EXPERIMENTAL lab-only dynamic checks (loopback targets, explicit scope file)")
+    p.add_argument("action", choices=["run", "verify"]); p.add_argument("run", nargs="?", help="dynamic-run.json (verify)")
+    p.add_argument("--base-url"); p.add_argument("--scope"); p.add_argument("--profile-file"); p.add_argument("--identities")
+    p.add_argument("--checks"); p.add_argument("--output-dir", default="./dynamic-artifacts"); p.add_argument("--hmac-key-env")
+    p.set_defaults(fn=cmd_dynamic)
+    p = sp.add_parser("tools", help="manage pinned external tools (user-space install; explicit DB update)")
+    p.add_argument("action", choices=["status", "install", "update-db"])
+    p.add_argument("name", nargs="?", default="all")
+    p.set_defaults(fn=cmd_tools)
     p = sp.add_parser("skills"); p.add_argument("action", choices=["validate"]); p.add_argument("dir", nargs="?", default="skills")
     p.set_defaults(fn=cmd_skills)
     return P

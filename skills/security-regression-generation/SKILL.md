@@ -1,8 +1,8 @@
 ---
 name: security-regression-generation
-description: "Turns a confirmed security finding into a proposed regression test that fails on the vulnerable version and passes on the fixed one: pytest (executable in the CLI), Playwright and Schemathesis skeletons, plus manual JUnit, XCTest and Espresso guidance. Use when a finding is confirmed and needs a durable test, or a fix needs a retest. Not for: unconfirmed candidates (security-finding-validation), applying changes to application source without approval, or load and attack testing."
+description: "Turns a confirmed security finding into a proposed regression test that fails on the vulnerable version and passes on the fixed one: pytest (executable in the CLI), experimental Schemathesis, Playwright and JUnit generators for loopback targets, plus manual XCTest and Espresso guidance. Use when a finding is confirmed and needs a durable test, or a fix needs a retest. Not for: unconfirmed candidates (security-finding-validation), applying changes to application source without approval, or load and attack testing."
 license: MIT
-compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required.
+compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
   version: "0.3.1"
   author: security-test-automation contributors
@@ -10,7 +10,7 @@ metadata:
 
 # Security Regression Generation
 
-> **Developer Preview.** Static results are candidates, dynamic testing is unimplemented in the CLI, and rules are not yet validated on production-scale code.
+> **Developer Preview.** Static results are candidates, dynamic testing in the CLI is experimental and lab-only (off by default), and rules are not yet validated on production-scale code.
 
 Create a negative test that asserts the secure behavior and prove it red then green. The output is a proposal for developer review; nothing is applied silently.
 
@@ -35,7 +35,7 @@ Create a negative test that asserts the secure behavior and prove it red then gr
 ## Workflow
 
 1. Detect: identify the project's existing test framework and where security tests live.
-2. Select: choose the lightest oracle that proves the boundary ([frameworks](references/frameworks.md)): pytest static/file or unit assertion first, Playwright for browser flows, Schemathesis for API contract/authz properties, JUnit/XCTest/Espresso for mobile (manual authoring).
+2. Select: choose the lightest oracle that proves the boundary ([frameworks](references/frameworks.md)): pytest static/file or unit assertion first, Playwright for browser flows, Schemathesis for API contract/authz properties, JUnit for JVM HTTP APIs, XCTest/Espresso for mobile (manual authoring).
 3. Inspect: write the test to assert the secure behavior (for example 'secret not present', 'cookie has HttpOnly', 'other tenant gets 403'), with synthetic data only.
 4. Validate: run red on the vulnerable variant and green on the fixed one ([red-green](references/red-green.md)). A test that cannot fail is rejected.
 5. Report: present the proposed test files and CI snippet as a patch for approval; link the finding id in the test name; record red and green outputs as evidence.
@@ -63,7 +63,7 @@ Create a negative test that asserts the secure behavior and prove it red then gr
 ## Worked examples
 
 **pytest.** Finding: hardcoded key at `config.py:12`. Test reads the file and asserts no literal key pattern. Red on the vulnerable revision, green after the key moved to an env var.
-**Playwright skeleton.** Finding: session cookie lacks HttpOnly. Skeleton logs in on the lab URL and asserts the Set-Cookie flags. Marked skeleton: needs developer completion and lab scope before it can run.
+**Playwright (experimental).** Finding: session cookie lacks HttpOnly. The generated test requests the page on a loopback lab URL and asserts the Set-Cookie flags; it refuses non-loopback URLs and needs a user-space Playwright toolchain. Login flows are not generated.
 
 ## References
 
@@ -79,8 +79,10 @@ If `security-skills` is available:
 
 ```bash
 security-skills regression generate --results security-artifacts/results.json --finding FIND-001 --framework pytest --output-dir ./security-regression
-security-skills regression verify --test ./security-regression/test_FIND-001.py --vulnerable ./vuln --fixed ./fixed
+security-skills regression verify --test ./security-regression/test_FIND-001.py --vulnerable ./vuln --fixed ./fixed --allow-execute
 ```
+
+`regression verify` EXECUTES the generated test and any `.py` app with your privileges (scrubbed env and rlimits, but loopback is not isolation); it refuses without `--allow-execute`. `VERIFIED` needs two assertion-failure reds on the vulnerable target, a real non-404/5xx HTTP response from both targets and a green on the fixed one; transport errors are `ERROR`, never red.
 
 Without the CLI:
 

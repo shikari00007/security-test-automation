@@ -85,7 +85,7 @@ Read `.agents/security-project-context.md` first if it exists and do not re-ask 
 - `secure-coding-patterns` / `authn-authz-implementation`: patterns the tests assert; `vulnerability-triage-and-fix`: write the failing test first, then the fix.
 - `security-regression-generation`: formal finding-linked tests; `security-code-review`: gaps found become abuse cases here.
 - `api-security-testing`, `web-security-testing`: what unit tests cannot cover.
-- Optional CLI: none required. If `security-skills` is installed, `security-skills regression verify` can replay red/green for a proposed test; the manual commands in [red-green](references/red-green-discipline.md) always work.
+- Optional CLI: none required. If `security-skills` is installed, `security-skills regression verify --allow-execute` (it executes the test with your privileges) can replay red/green for a proposed test; the manual commands in [red-green](references/red-green-discipline.md) always work.
 
 ## Limitations
 
