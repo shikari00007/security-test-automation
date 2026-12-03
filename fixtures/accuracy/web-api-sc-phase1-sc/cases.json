@@ -211,7 +211,7 @@
    "kind": "positive",
    "note": "provider token in smoke script on reserved domain still flagged",
    "files": {
-    "ci/smoke.py": "login(\"qa@example.com\")\nTOKEN = \"ghp_aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hJ3kL6\"\n"
+    "ci/smoke.py": "login(\"qa@example.com\")\nTOKEN = \"ghp_EXAMPLEexample8EXAMPLEexample8EXAMPL\"\n"
    },
    "expect": [
     [

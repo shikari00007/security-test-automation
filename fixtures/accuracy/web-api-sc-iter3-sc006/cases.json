@@ -213,7 +213,7 @@
    "kind": "positive",
    "note": "random-bodied provider tokens stay flagged",
    "files": {
-    "src/gh.js": "const t = 'ghp_aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hJ3kLm';\nconst s = 'xoxb-2194837561-8472910365-aB3dE6gH9jK2mN5pQ8sT1vW4';\n"
+    "src/gh.js": "const t = 'ghp_EXAMPLEexample3EXAMPLEexample3EXAMPL';\nconst s = 'xoxb-2194837561-8472910365-aB3dE6gH9jK2mN5pQ8sT1vW4';\n"
    },
    "expect": [
     [
@@ -232,7 +232,7 @@
    "kind": "positive",
    "note": "stripe live key",
    "files": {
-    "billing.py": "STRIPE = 'sk_live_4eC39HqLyjWDarjtT1zdp7dc'\n"
+    "billing.py": "STRIPE = 'sk_live_EXAMPLEexample5EXAMPLEex'\n"
    },
    "expect": [
     [
@@ -762,7 +762,7 @@
    "files": {
     "app/config.py": "AWS_KEY = 'AKIAJ4Q7ZP2MXN5RT6WB'\nDB_PASSWORD = 'Zq8!vK2mPx4Lr7'\n",
     "deploy/id_rsa": "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA3Zq8vK2mPx4Lr7TnB9yHc1Df6GsA0wJ5eU8iO2pQ4rS6tV8x\nabcDEF+/ghiJKL\n-----END RSA PRIVATE KEY-----\n",
-    ".env": "DATABASE_URL=postgres://app:Tz7WnB4yHc1Df6@db.internal.corp:5432/app\nSTRIPE_KEY=sk_live_4eC39HqLyjWDarjtT1zdp7dc\nJWT_SECRET=9fK2mQx7LpR4tZ8vN3bY6wHc\n"
+    ".env": "DATABASE_URL=postgres://app:Tz7WnB4yHc1Df6@db.internal.corp:5432/app\nSTRIPE_KEY=sk_live_EXAMPLEexample5EXAMPLEex\nJWT_SECRET=9fK2mQx7LpR4tZ8vN3bY6wHc\n"
    },
    "expect": [
     [
@@ -797,7 +797,7 @@
    "kind": "positive",
    "note": "CI and compose secrets",
    "files": {
-    ".github/workflows/ci.yml": "env:\n  NPM_TOKEN: npm_aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hJ3kLm\n  DEPLOY_PASSWORD: Rq7!xK2mPz4Lv\n",
+    ".github/workflows/ci.yml": "env:\n  NPM_TOKEN: npm_EXAMPLEexample6EXAMPLEexample6EXAMPL\n  DEPLOY_PASSWORD: Rq7!xK2mPz4Lv\n",
     "docker-compose.yml": "services:\n  db:\n    environment:\n      MYSQL_ROOT_PASSWORD: Xt9qL4vK7mZ2pB\n"
    },
    "expect": [

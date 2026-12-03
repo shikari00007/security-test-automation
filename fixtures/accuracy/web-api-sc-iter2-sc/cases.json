@@ -117,7 +117,7 @@
    "kind": "positive",
    "note": "provider-format GitHub token inside translations still flagged",
    "files": {
-    "app/translations/en.json": "{\"deploy_token\": \"ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5\"}\n"
+    "app/translations/en.json": "{\"deploy_token\": \"ghp_EXAMPLEexample1EXAMPLEexample1EXAMPL\"}\n"
    },
    "expect": [
     [
