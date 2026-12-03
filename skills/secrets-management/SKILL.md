@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read and shell access. Optional gitleaks, pre-commit, detect-secrets, git-filter-repo for the commands shown; security-skills CLI is never required.
 metadata:
   author: security-test-automation contributors
-  version: "0.3.1"
+  version: "0.3.2"
   category: build
 ---
 

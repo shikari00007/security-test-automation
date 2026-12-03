@@ -5,7 +5,7 @@ license: MIT
 compatibility: Any Agent Skills runtime with file read/write access. Recipes target Python 3.9+ and Node 22.19+ (undici 8); for older Node pin an older undici and re-run the SSRF test; optional security-skills CLI (Python 3.10+, offline). No network required.
 metadata:
   author: security-test-automation contributors
-  version: "0.3.1"
+  version: "0.3.2"
   category: build
 ---
 

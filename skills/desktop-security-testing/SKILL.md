@@ -4,7 +4,7 @@ description: "Reviews desktop and thick-client apps (Electron, WPF/WinForms/.NET
 license: MIT
 compatibility: Any Agent Skills runtime with file read access. Optional security-skills CLI (Python 3.10+, offline). No network required. Opt-in experimental features use loopback HTTP or install pinned tools; default is offline.
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   author: security-test-automation contributors
 ---
 
